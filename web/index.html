@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Finds phone calls where an AI agent may have misheard the customer.">
+<title>Call check</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>Call check</h1>
+  <div id="progress" hidden>
+    <progress id="bar" max="1" value="0" aria-labelledby="count"></progress>
+    <p id="count" aria-live="polite"></p>
+  </div>
+  <button type="button" id="all" aria-expanded="false" aria-controls="calls">All calls</button>
+  <p id="source"></p>
+  <div id="views">
+    <button type="button" id="to-results">Results</button>
+    <button type="button" id="to-add" hidden>Check your own calls</button>
+  </div>
+</header>
+<div id="layout">
+  <nav id="calls" aria-label="Calls"><div id="campaigns"></div><div id="list"></div></nav>
+  <main id="call"><p>Loading the calls…</p></main>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
