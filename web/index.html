@@ -13,9 +13,9 @@
 <header>
   <a class="name" href="#top"><svg viewBox="8 13 48 38" aria-hidden="true"><rect x="9" y="14" width="6" height="36" rx="3"/><rect x="19" y="18" width="6" height="18" rx="3"/><rect class="pen" x="29" y="27" width="6" height="18" rx="3"/><rect x="39" y="18" width="6" height="18" rx="3"/><rect x="49" y="14" width="6" height="36" rx="3"/></svg>Misheard</a>
   <nav aria-label="On this page">
-    <a href="#fixes">What you get</a>
     <a href="#results" id="to-results" hidden>My results</a>
     <a href="#how">How it decides</a>
+    <a href="#fixes">What you get</a>
     <a href="#calls" id="to-calls">Example calls</a>
   </nav>
   <a class="go" href="#try">Try it</a>
@@ -24,82 +24,109 @@
   <section class="hero" id="top">
     <div>
       <h1>Find and fix what your AI phone agent misheard</h1>
-      <p>Companies now use AI to phone customers. When it hears a word wrong, Misheard finds it and writes the fix.</p>
-      <p class="actions"><a class="go" href="#try">Try it</a><a class="second" href="#fixes">See what you get</a></p>
+      <p>AI that phones customers hears some words wrong. Misheard finds them and writes the fix.</p>
+      <p class="actions"><a class="go" href="#try">Try it</a></p>
     </div>
     <figure>
-      <p class="speech">“<del>Candy Valley</del> <ins>Kandivali</ins>, near the station.”</p>
-      <figcaption>A customer asked for a home in Kandivali, an area in Mumbai. The AI heard “Candy Valley”, asked again, and still missed it. This call is made up.</figcaption>
+      <ol>
+        <li><small>The customer says</small>
+          <svg class="sound" viewBox="0 0 410 72" role="img" aria-label="The sound of the word Kandivali"><!-- The real shape of the word, said by a computer voice. One bar is 0.02 seconds. --><path id="wave" d="M5 33.2V38.8M15 23.5V48.5M25 12.6V59.4M35 17.8V54.2M45 17.8V54.2M55 17.1V54.9M65 17.8V54.2M75 18.6V53.4M85 20.7V51.3M95 15.6V56.4M105 14.9V57.1M115 14.9V57.1M125 22.1V49.9M135 31V41M145 27.4V44.6M155 11V61M165 3V69M175 20.7V51.3M185 29.3V42.7M195 29.3V42.7M205 28.1V43.9M215 17.1V54.9M225 13.4V58.6M235 15.6V56.4M245 20V52M255 15.6V56.4M265 16.4V55.6M275 20V52M285 26.2V45.8M295 26.8V45.2M305 27.4V44.6M315 20V52M325 18.6V53.4M335 18.6V53.4M345 21.4V50.6M355 24.8V47.2M365 26.2V45.8M375 28.7V43.3M385 30.5V41.5M395 33.2V38.8M405 34V38"/><use class="said" href="#wave"/></svg></li>
+        <li><small>The AI hears</small> <del>Candy Valley</del></li>
+        <li><small>Misheard fixes it</small> <ins>Kandivali</ins></li>
+      </ol>
+      <figcaption>Kandivali is an area in Mumbai. This call is made up.</figcaption>
     </figure>
-    <p class="result" id="in-short" hidden></p>
-  </section>
-
-  <section id="fixes">
-    <div>
-      <h2 id="fixes-title">You get one file with the fixes</h2>
-      <p>Send it to your team, or give it to the AI tool that builds your phone agent. People and AI tools can both read it.</p>
-      <dl>
-        <dt>If you set up the AI agent</dt><dd>You get the words to teach it, and lines to paste into its instructions.</dd>
-        <dt>If you call customers back</dt><dd>You see who the AI got wrong, and which notes to correct first.</dd>
-        <dt>If you check the calls</dt><dd>You see which few to listen to, instead of all of them.</dd>
-      </dl>
-      <p class="actions"><button type="button" class="go" data-get="file">Download the file</button><button type="button" class="second" data-get="copy">Copy it</button></p>
-      <p class="note" id="fixes-from"></p>
-    </div>
-    <article aria-label="The file with the fixes"><p class="filename">misheard-fixes.md</p><div id="file-text"><p>Loading…</p></div></article>
   </section>
 
   <section id="results" hidden></section>
 
   <section id="how">
     <h2>How it decides</h2>
-    <p>The AI writes every call down twice: once while it is talking, and once afterwards from the recording. When the two do not match, one of them is wrong. Misheard looks for proof of which one.</p>
-    <table role="table">
-      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Heard while talking</th><th role="columnheader" scope="col">Written afterwards</th><th role="columnheader" scope="col">Misheard says</th></tr></thead>
-      <tbody role="rowgroup">
-        <tr role="row"><td role="cell" data-label="Heard while talking">“Candy Valley”</td><td role="cell" data-label="Written afterwards">Kandivali</td><td role="cell"><strong>The AI misheard.</strong> The two sound alike, and Kandivali is the one it knows as a real place.</td></tr>
-        <tr role="row"><td role="cell" data-label="Heard while talking">₹2 crore</td><td role="cell" data-label="Written afterwards">₹2.5 crore</td><td role="cell"><strong>The notes are wrong.</strong> The AI agent said “two crore” back, and the customer said yes.</td></tr>
-        <tr role="row"><td role="cell" data-label="Heard while talking">“Hello? Hello?”</td><td role="cell" data-label="Written afterwards">3 BHK in Powai, ₹4 crore, visit next weekend</td><td role="cell"><strong>The notes are wrong.</strong> The call lasted 12 seconds. Nobody can say all of that in 12 seconds.</td></tr>
-        <tr role="row"><td role="cell" data-label="Heard while talking">“Anywhere is fine”</td><td role="cell" data-label="Written afterwards">Dombivli, ₹65 lakh</td><td role="cell"><strong>Not sure.</strong> Nothing on the call proves either one, so it does not guess.</td></tr>
-      </tbody>
-    </table>
+    <p>The AI writes every call down twice. When the two differ, Misheard looks for proof.</p>
+    <div class="twice">
+      <small>One call</small>
+      <svg class="sound" viewBox="0 0 410 72" aria-hidden="true"><use href="#wave"/></svg>
+      <svg class="fork" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="wide" d="M50 0C50 70 18 30 18 100M50 0C50 70 82 30 82 100"/><path class="narrow" d="M50 0C50 70 25 30 25 100M50 0C50 70 75 30 75 100"/></svg>
+      <h3>While it talks</h3><h3>In the notes, later</h3>
+    </div>
+    <ul class="proofs">
+      <li>
+        <p class="heard"><del>“Candy Valley”</del></p>
+        <div class="clue"><svg class="sound pair" viewBox="0 0 410 156" aria-hidden="true"><use href="#wave"/><use href="#wave" y="84"/></svg><p>They sound alike.</p><strong>The AI misheard</strong></div>
+        <p class="written"><ins>Kandivali</ins></p>
+      </li>
+      <li>
+        <p class="heard"><ins>₹2 crore</ins></p>
+        <div class="clue"><p class="talk"><span>“Got it, two crore.”</span> <span>“Yes.”</span></p><p>The customer agreed.</p><strong>The notes are wrong</strong></div>
+        <p class="written"><del>₹2.5 crore</del></p>
+      </li>
+      <li>
+        <p class="heard">“Hello? Hello?”</p>
+        <div class="clue"><svg class="ticks" viewBox="0 0 120 20" aria-hidden="true"><path d="M5 2v16M15 2v16M25 2v16M35 2v16M45 2v16M55 2v16M65 2v16M75 2v16M85 2v16M95 2v16M105 2v16M115 2v16"/></svg><p>12 seconds is too short to say all that.</p><strong>The notes are wrong</strong></div>
+        <p class="written"><del>3 BHK in Powai, ₹4 crore</del></p>
+      </li>
+      <li>
+        <p class="heard">“Anywhere is fine”</p>
+        <div class="clue"><svg class="ticks none" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10h116"/></svg><p>No proof for either one.</p><strong>Not sure</strong></div>
+        <p class="written">Dombivli? ₹65 lakh?</p>
+      </li>
+    </ul>
+  </section>
+
+  <section id="fixes">
+    <h2 id="fixes-title">You get one file with the fixes</h2>
+    <p>Give it to your team, or to the AI tool that builds your phone agent.</p>
+    <article aria-label="The file with the fixes">
+      <header><p>misheard-fixes.md</p><button type="button" class="second" data-get="copy">Copy</button><button type="button" class="go" data-get="file">Download</button></header>
+      <div id="file-text"><p>Loading…</p></div>
+    </article>
+    <p class="note" id="fixes-from"></p>
+  </section>
+
+  <section id="trust">
+    <h2>How far to trust it</h2>
+    <div class="fields" id="fields"></div>
+    <p class="note" id="tested"></p>
+    <ul>
+      <li>It reads text. It cannot listen to a recording.</li>
+      <li>If both texts have the same mistake, it finds nothing.</li>
+      <li>There is no AI inside. The same call always gets the same answer.</li>
+    </ul>
   </section>
 
   <section id="try">
     <h2>Try it</h2>
-    <p>This call is made up. Change any word, and the answer changes with it.</p>
+    <p>Change any word. The answer changes with it.</p>
     <div class="desk">
       <form>
-        <label for="transcript">What the AI heard on the call</label>
-        <textarea id="transcript" rows="7" spellcheck="false" aria-describedby="speakers">Agent: Which area are you looking at?
-Customer: Power, close to the lake.
-Agent: And what is your budget?
-Customer: Two crore.
-Agent: Two crore. Is that right?
-Customer: Yes.</textarea>
+        <label for="transcript">What the AI heard</label>
+        <textarea id="transcript" rows="3" spellcheck="false" aria-describedby="speakers">Agent: Which area are you looking at?
+Customer: Power, close to the lake.</textarea>
         <p class="note" id="speakers">Start each line with “Agent:” or “Customer:”.</p>
-        <label for="notes">The notes written afterwards</label>
-        <textarea id="notes" rows="3" spellcheck="false">Wants a home in Powai, close to the lake. Budget 2 crore.</textarea>
+        <label for="notes">The notes written later</label>
+        <textarea id="notes" rows="2" spellcheck="false">Wants a home in Powai, close to the lake.</textarea>
       </form>
       <div class="answer" aria-live="polite"><h3>Misheard says</h3><div id="answer"><p>Loading…</p></div></div>
     </div>
     <p class="note" id="covers"></p>
     <div id="many" hidden>
-      <h3><label for="file">Get the fix file for your own calls</label></h3>
-      <p>Open a CSV or JSON file with a “transcript” and a “notes” column. <a href="./example.csv" download="misheard-example.csv">Download an example file</a>. Your calls stay in this browser. This page has no server to send them to. Only add calls you are allowed to use.</p>
-      <input id="file" type="file" accept=".csv,.json">
-      <p class="error" id="file-error" role="alert"></p>
-      <p>Do you use Claude or another AI agent? <a href="https://github.com/nischithn642/call-check#in-claude-or-another-ai-agent">Install Misheard there</a>, and it finds your file and does this for you.</p>
+      <div>
+        <h3><label for="file">Check your own calls</label></h3>
+        <p>Use a CSV or JSON file with a “transcript” and a “notes” column. <a href="./example.csv" download="misheard-example.csv">See an example</a></p>
+      </div>
+      <div>
+        <input id="file" type="file" accept=".csv,.json">
+        <p class="note">They stay in this browser. Only add calls you are allowed to use.</p>
+        <p class="error" id="file-error" role="alert"></p>
+      </div>
+      <p>Do you use Claude? <a href="https://github.com/nischithn642/call-check#in-claude-or-another-ai-agent">Install Misheard there</a></p>
     </div>
   </section>
 
   <section id="calls"><p>Loading the calls…</p></section>
 </main>
 <footer>
-  <h2>What it cannot do</h2>
-  <p>It reads text. It does not listen to the recording, so its answers are likely, not certain. If the call and the notes have the same mistake, it finds nothing.</p>
-  <p>There is no AI inside. It follows fixed rules, so the same call always gets the same answer.</p>
-  <p><a href="https://github.com/nischithn642/call-check">Read the code and all the limits on GitHub</a></p>
+  <p><a href="https://github.com/nischithn642/call-check">See the code and all the limits on GitHub</a></p>
 </footer>
 <script type="module" src="./app.js"></script>
 </body>

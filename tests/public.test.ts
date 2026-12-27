@@ -71,7 +71,8 @@ test('the examples written on the page are what the checks really say', () => {
   const page = String(publicFiles()['index.html']);
   const text = page.replace(/<[^>]+>/g, '');
   const [candy] = withResults(madeUpCalls()).find(c => c.id === 'demo-02')!.result.flags;
-  assert.ok(page.includes(`<del>${candy!.heard}</del> <ins>${candy!.after}</ins>`));
+  const hero = page.slice(page.indexOf('class="hero"'), page.indexOf('</figure>'));
+  assert.deepEqual([...hero.matchAll(/<(?:del|ins)>([^<]+)</g)].map(m => m[1]), [candy!.heard, candy!.after]);
   assert.equal(candy!.decision.verdict, 'summary');
   const box = (id: string) => new RegExp(`id="${id}"[^>]*>([^<]*)<`).exec(page)![1]!;
   const [tried] = withResults(callsFrom([{ transcript: box('transcript'), notes: box('notes') }]));
