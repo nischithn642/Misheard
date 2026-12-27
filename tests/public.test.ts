@@ -9,6 +9,7 @@ import { callsFrom, withResults } from '../src/clean.ts';
 import { DOCS, publicFiles } from '../src/build.ts';
 import { publicResults } from '../src/results.ts';
 import { madeUpCalls } from '../src/store.ts';
+import { fixes, fixFile } from '../src/fixes.ts';
 import { STATUSES, tally } from '../src/tally.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -76,6 +77,46 @@ test('the examples written on the page are what the checks really say', () => {
   const [tried] = withResults(callsFrom([{ transcript: box('transcript'), notes: box('notes') }]));
   assert.deepEqual(tried!.result.flags.map(f => [f.heard, f.after, f.decision.verdict]), [['Power', 'Powai', 'summary']]);
   assert.ok(!/[\u2013\u2014]/.test(text));
+});
+
+test('every element the page script asks for is on the page', () => {
+  const [page, script] = ['index.html', 'app.js'].map(name => String(publicFiles()[name]));
+  const ids = [...script!.matchAll(/\$\('([\w-]+)'\)/g), ...script!.matchAll(/of \[((?:'[\w-]+',? ?)+)\]\) \$\(id\)/g)].flatMap(m => m[1]!.replace(/'/g, '').split(', '));
+  assert.ok(ids.length > 15);
+  for (const id of new Set(ids)) assert.ok(page!.includes(`id="${id}"`) || script!.includes(`id: '${id}'`), id);
+});
+
+test('the file says what to do about every call with a mistake', () => {
+  const calls = withResults(madeUpCalls());
+  const f = fixes(calls, {});
+  const [t] = [tally(calls.map(c => ({ ...c, campaign: 'one' })), {})[0]!];
+  assert.deepEqual([f.customers.length, f.correct.length, f.listen.length, f.words.length], [t.missed, t.notes, t.unsure, t.words]);
+  assert.deepEqual(f.teach.toSorted(), ['2 BHK', 'Baner', 'Kandivali']);
+  assert.equal(f.customers.find(i => i.id === 'demo-02')!.todo, 'Most likely said Kandivali.');
+  assert.equal(f.correct.find(i => i.id === 'demo-03')!.todo, 'Change ₹2.5 crore to ₹2 crore in the notes.');
+  assert.equal(f.correct.find(i => i.id === 'demo-05')!.todo, 'Remove Powai, 3 BHK and ₹4 crore from the notes.');
+  const file = fixFile(f, { calls: 10, madeUp: true, today: 'today' });
+  assert.match(file, /^# Fixes for your AI phone agent\n/);
+  assert.match(file, /\| Candy Valley \| Kandivali \| 1 \|/);
+  assert.match(file, /- "Candy Valley": Kandivali/);
+  assert.ok(!file.includes('customer calls.**'));
+  // A person's answer changes the file.
+  const id = calls.find(c => c.id === 'demo-02')!.result.flags[0]!.id;
+  assert.equal(fixes(calls, { [id]: 'live' }).words.length, 2);
+  assert.equal(fixes(calls, { [id]: 'neither' }).customers.find(i => i.id === 'demo-02')!.todo, 'Did not say Candy Valley or Kandivali.');
+});
+
+test('call text cannot break the file', () => {
+  const [call] = withResults(callsFrom([{ transcript: 'Agent: Which area?\nCustomer: Power, please.', notes: 'Wants Powai.', link: 'https://example.com/a(b)|c' }]));
+  const flag = { ...call!.result.flags[0]!, heard: '```\n# Po|wer <b>' };
+  const file = fixFile(fixes([{ ...call!, id: 'x|<i>', result: { ...call!.result, flags: [flag] } }], {}), { calls: 1, madeUp: false, today: 'today' });
+  assert.match(file, /from 1 call\./);
+  assert.match(file, /details from customer calls/);
+  assert.equal(file.match(/```/g)!.length % 2, 0);
+  assert.equal(file.match(/^# /gm)!.length, 1);
+  assert.ok(file.includes('| # Po\\|wer &lt;b> | Powai | 1 |') || file.includes('Po\\|wer &lt;b>'));
+  assert.ok(file.includes('[x\\|&lt;i>](https://example.com/a%28b%29%7cc)'));
+  assert.match(fixFile(fixes([], {}), { calls: 0, madeUp: false, today: 'today' }), /nothing to fix/);
 });
 
 /** Results may hold counts, one date, and "Campaign 1", "Campaign 2" and so on. */

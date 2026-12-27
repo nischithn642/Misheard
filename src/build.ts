@@ -9,7 +9,7 @@ export const FONTS = ['anek.woff2', 'anek-rupee.woff2', 'OFL.txt'];
 const read = (...path: string[]) => readFileSync(join(ROOT, ...path), 'utf8').replace(/\r\n/g, '\n');
 
 /** The checks as plain JavaScript, so the page runs exactly the same ones as this program. */
-export const SHARED = ['bring', 'check', 'clean', 'decide', 'facts', 'tally', 'text'];
+export const SHARED = ['bring', 'check', 'clean', 'decide', 'facts', 'fixes', 'tally', 'text'];
 export const asJs = (name: string) =>
   stripTypeScriptTypes(read('src', `${name}.ts`)).replace(/from '\.\/(\w+)\.ts'/g, "from './$1.js'").replace(/[ \t]+$/gm, '');
 
@@ -20,6 +20,7 @@ export function publicFiles(): Record<string, string | Buffer> {
     'index.html': read('web', 'index.html'),
     'app.js': read('web', 'app.js'),
     'style.css': read('web', 'style.css'),
+    'logo.svg': read('web', 'logo.svg'),
     'store.js': read('web', 'store-browser.js'),
     'samples.json': read('samples', 'calls.json'),
     'example.csv': read('samples', 'example.csv'),

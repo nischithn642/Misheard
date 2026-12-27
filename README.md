@@ -1,15 +1,34 @@
-# Call check
+<img src="web/logo.svg" width="64" alt="">
 
-Finds the words an AI phone agent misheard, and works out what the customer most likely said.
+# Misheard
+
+Finds the words an AI phone agent misheard, and writes one file with the fixes.
 
 An AI phone agent writes down every call twice:
 
 - **On the call:** what the agent heard while it was talking. It answered based on this.
 - **In the notes:** what a separate AI step wrote afterwards, from the recording.
 
-When the two disagree about a place, a budget or a home size, at least one of them is wrong. Call check finds those calls, decides which one is wrong, and says why. When the text does not show it, it says "Not sure" instead of guessing. It is made for calls about buying homes in Mumbai and Pune, in Hindi, Marathi, English or a mix.
+When the two disagree about a place, a budget or a home size, at least one of them is wrong. Misheard finds those calls, decides which one is wrong, and says why. When the text does not show it, it says "Not sure" instead of guessing. It is made for calls about buying homes in Mumbai and Pune, in Hindi, Marathi, English or a mix.
 
-There are two ways to use it. Both run the same checks.
+## What you get
+
+One file, `misheard-fixes.md`. A person can read it, and an AI tool can follow it.
+
+| Part of the file | Who uses it |
+|---|---|
+| Words to teach the AI agent, like "Candy Valley" for Kandivali | Whoever sets up the agent |
+| Lines to add to the agent's instructions | Whoever sets up the agent |
+| Lines to add to the step that writes the notes | Whoever sets up the agent |
+| Customers to check with, because the AI missed what they said | The sales team |
+| Notes to correct | The sales team |
+| Calls to listen to, because the text does not show who was wrong | Whoever checks the calls |
+
+Parts with nothing in them are left out. The file has details from the calls, so treat it as customer data.
+
+## Two ways to use it
+
+Both run the same checks.
 
 | | In the browser | On your computer |
 |---|---|---|
@@ -19,7 +38,7 @@ There are two ways to use it. Both run the same checks.
 
 ## In the browser
 
-[Open the page](https://nischithn642.github.io/call-check/). Under **Try it** you can change a made-up call, or paste one of your own, and see the answer change. To check many calls, open a file there.
+[Open the page](https://nischithn642.github.io/call-check/). Under **Try it** you can change a made-up call, or paste one of your own, and see the answer change. To get the file with the fixes for your own calls, open a CSV or JSON file there.
 
 The page has no server. Your calls are not sent anywhere, and the browser is told to block the page from contacting other websites. What you type under **Try it** is not saved. Calls from a file stay in that browser until you press **Delete my calls from this browser**.
 
@@ -32,7 +51,7 @@ npm install
 npm start
 ```
 
-Open http://127.0.0.1:5201. Until you import calls, it shows the ten made-up ones.
+Open http://127.0.0.1:5201. Until you import calls, it shows the ten made-up ones. Press **Download the file** to get the fixes.
 
 ## What each call is called
 
@@ -110,6 +129,7 @@ Names, phone numbers and emails are taken out where they can be recognised. **So
 - The real calls were picked because the customer spoke Hindi or Marathi. They do not show how often calls go wrong in general.
 - The notes belong to the customer, not to one call. If someone was called more than once, a detail in the notes may come from another call. Check this before blaming the notes.
 - Customers sometimes talk about their health or their family. Leave those calls out by hand: nothing here does it for you.
+- The fixes have not been tried on a real AI agent yet, so nobody knows how much they help. Adding too many words to an agent's word list can also make it worse. Try them on a few calls first.
 - It reads text. It does not listen. Its decisions are likely, not certain, and only the recording settles it.
 - A call with no mistake found can still have one: if both texts made the same mistake, nothing shows.
 - It knows 55 places around Mumbai and Pune. Add more in `src/facts.ts`. Other places are not checked.
@@ -131,11 +151,13 @@ TypeScript on Node, with no packages used when it runs. That keeps outside code 
 | `src/text.ts` | Compares how two phrases sound |
 | `src/check.ts` | Finds where the two texts disagree |
 | `src/decide.ts` | Decides which one is wrong, and says why |
+| `src/fixes.ts` | Writes the file with the fixes |
 | `src/tally.ts` | Counts the results for each campaign |
 | `web/` | The page. `store-browser.js` keeps calls in the browser, `store-server.js` uses the program below |
 | `src/server.ts` | The version on your computer |
 | `docs/` | The public page, built by `npm run build`. Do not edit it by hand |
 | `web/fonts/` | Anek Latin, cut down to the characters the page uses. Its licence is in `OFL.txt` |
+| `web/logo.svg`, `web/logo.png` | The logo: an M made of sound bars, with one bar out of place |
 
 `npm test` runs the tests. `npm run check` checks the types. `npm run preview` shows the public page on your computer.
 

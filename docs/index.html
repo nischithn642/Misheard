@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Call check reads calls between an AI phone agent and a customer, and shows what the AI got wrong.">
-<title>Call check: find what an AI phone agent misheard</title>
-<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Misheard finds the words an AI phone agent heard wrong, and writes a file with the fixes.">
+<title>Misheard: find and fix what your AI phone agent heard wrong</title>
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-  <a class="name" href="#top">Call check</a>
+  <a class="name" href="#top"><svg viewBox="8 13 48 38" aria-hidden="true"><rect x="9" y="14" width="6" height="36" rx="3"/><rect x="19" y="18" width="6" height="18" rx="3"/><rect class="pen" x="29" y="27" width="6" height="18" rx="3"/><rect x="39" y="18" width="6" height="18" rx="3"/><rect x="49" y="14" width="6" height="36" rx="3"/></svg>Misheard</a>
   <nav aria-label="On this page">
+    <a href="#fixes">What you get</a>
     <a href="#results" id="to-results" hidden>My results</a>
     <a href="#how">How it decides</a>
     <a href="#calls" id="to-calls">Example calls</a>
@@ -22,24 +23,39 @@
 <main>
   <section class="hero" id="top">
     <div>
-      <h1>Find the words an AI phone agent misheard</h1>
-      <p>AI now talks to customers on the phone. Call check reads each call and shows what the AI got wrong.</p>
-      <p class="actions"><a class="go" href="#try">Try it</a><a class="second" href="#results" id="see-results" hidden>See my results</a></p>
+      <h1>Find and fix what your AI phone agent misheard</h1>
+      <p>Companies now use AI to phone customers. When it hears a word wrong, Misheard finds it and writes the fix.</p>
+      <p class="actions"><a class="go" href="#try">Try it</a><a class="second" href="#fixes">See what you get</a></p>
     </div>
     <figure>
       <p class="speech">“<del>Candy Valley</del> <ins>Kandivali</ins>, near the station.”</p>
-      <figcaption>The customer asked for Kandivali, an area in Mumbai. The AI agent heard “Candy Valley”. This call is made up.</figcaption>
+      <figcaption>A customer asked for a home in Kandivali, an area in Mumbai. The AI heard “Candy Valley”, asked again, and still missed it. This call is made up.</figcaption>
     </figure>
     <p class="result" id="in-short" hidden></p>
+  </section>
+
+  <section id="fixes">
+    <div>
+      <h2 id="fixes-title">You get one file with the fixes</h2>
+      <p>Send it to your team, or give it to the AI tool that builds your phone agent. People and AI tools can both read it.</p>
+      <dl>
+        <dt>If you set up the AI agent</dt><dd>You get the words to teach it, and lines to paste into its instructions.</dd>
+        <dt>If you call customers back</dt><dd>You see who the AI got wrong, and which notes to correct first.</dd>
+        <dt>If you check the calls</dt><dd>You see which few to listen to, instead of all of them.</dd>
+      </dl>
+      <p class="actions"><button type="button" class="go" data-get="file">Download the file</button><button type="button" class="second" data-get="copy">Copy it</button></p>
+      <p class="note" id="fixes-from"></p>
+    </div>
+    <article aria-label="The file with the fixes"><p class="filename">misheard-fixes.md</p><div id="file-text"><p>Loading…</p></div></article>
   </section>
 
   <section id="results" hidden></section>
 
   <section id="how">
     <h2>How it decides</h2>
-    <p>The AI writes every call down twice: once while it is talking, and once afterwards from the recording. When the two do not match, one of them is wrong. Call check looks for proof of which one.</p>
+    <p>The AI writes every call down twice: once while it is talking, and once afterwards from the recording. When the two do not match, one of them is wrong. Misheard looks for proof of which one.</p>
     <table role="table">
-      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Heard while talking</th><th role="columnheader" scope="col">Written afterwards</th><th role="columnheader" scope="col">Call check says</th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Heard while talking</th><th role="columnheader" scope="col">Written afterwards</th><th role="columnheader" scope="col">Misheard says</th></tr></thead>
       <tbody role="rowgroup">
         <tr role="row"><td role="cell" data-label="Heard while talking">“Candy Valley”</td><td role="cell" data-label="Written afterwards">Kandivali</td><td role="cell"><strong>The AI misheard.</strong> The two sound alike, and Kandivali is the one it knows as a real place.</td></tr>
         <tr role="row"><td role="cell" data-label="Heard while talking">₹2 crore</td><td role="cell" data-label="Written afterwards">₹2.5 crore</td><td role="cell"><strong>The notes are wrong.</strong> The AI agent said “two crore” back, and the customer said yes.</td></tr>
@@ -65,12 +81,12 @@ Customer: Yes.</textarea>
         <label for="notes">The notes written afterwards</label>
         <textarea id="notes" rows="3" spellcheck="false">Wants a home in Powai, close to the lake. Budget 2 crore.</textarea>
       </form>
-      <div class="answer" aria-live="polite"><h3>Call check says</h3><div id="answer"><p>Loading…</p></div></div>
+      <div class="answer" aria-live="polite"><h3>Misheard says</h3><div id="answer"><p>Loading…</p></div></div>
     </div>
     <p class="note" id="covers"></p>
     <div id="many" hidden>
-      <h3><label for="file">Have many calls? Open a file</label></h3>
-      <p>CSV or JSON, with a “transcript” and a “notes” column. <a href="./example.csv" download="call-check-example.csv">Download an example file</a>. Your calls stay in this browser. This page has no server to send them to. Only add calls you are allowed to use.</p>
+      <h3><label for="file">Get the fix file for your own calls</label></h3>
+      <p>Open a CSV or JSON file with a “transcript” and a “notes” column. <a href="./example.csv" download="misheard-example.csv">Download an example file</a>. Your calls stay in this browser. This page has no server to send them to. Only add calls you are allowed to use.</p>
       <input id="file" type="file" accept=".csv,.json">
       <p class="error" id="file-error" role="alert"></p>
     </div>

@@ -1,6 +1,6 @@
 /** Used by the version that runs on your own computer: calls and answers are files in the data folder. */
 export const inBrowser = false;
-export const trouble = 'Check that Call check is still running, then try again.';
+export const trouble = 'Check that Misheard is still running, then try again.';
 
 export async function load() {
   const res = await fetch('./api/calls');

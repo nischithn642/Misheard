@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import { callsFrom, withResults } from './check/clean.js';
 import { facts, PLACE_COUNT } from './check/facts.js';
+import { agentLines, fixes, fixFile, todo, when } from './check/fixes.js';
 import { callStatus, flagStatus, hindi, tally, verdictOf } from './check/tally.js';
 
 const $ = id => document.getElementById(id);
@@ -30,7 +31,6 @@ const ORDER = ['missed', 'notes', 'unsure', 'understood', 'match'];
 const LABEL = { missed: 'AI missed it', notes: 'Notes wrong', unsure: 'Not sure', understood: 'Heard wrong, still understood', match: 'No mistake found' };
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const when = at => (at ? new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 const length = s => (s === null ? '' : s < 60 ? plural(s, 'second') : `${Math.floor(s / 60)} min ${s % 60} sec`);
 
 /** Two different things were written down. Otherwise only one of the two texts has it. */
@@ -62,6 +62,16 @@ function outcome(f, reviews) {
   return `The customer ${said} ${f.after}. The AI agent ${isPick(f) ? 'misheard' : 'missed it'}.`;
 }
 
+/** The one thing to do about a finding. */
+function fixFor(f, reviews) {
+  const status = flagStatus(f, reviews);
+  if (status === 'unsure') return 'listen to the recording.';
+  if (status === 'notes') return `${todo([f], reviews).replace(/^./, c => c.toLowerCase())}`;
+  const teach = f.type === 'sounds-like' && verdictOf(f, reviews) === 'summary' && f.kind !== 'money' ? `teach the AI agent the word ${f.after}` : null;
+  if (status === 'understood') return teach ? `${teach}.` : 'none needed.';
+  return `${teach ? `${teach}, and check` : 'check'} with this customer.`;
+}
+
 /** The heard words, marked inside the line they came from. */
 function marked(text, words) {
   // "₹22 lakh" is how this page writes it. In the line itself, look for the number.
@@ -85,7 +95,8 @@ function finding(f, reviews, fix, alone) {
   const item = el('li', { class: 'finding', 'data-flag': f.id },
     alone ? null : el('p', { class: 'fix' }, correction(f, reviews)),
     el('p', {}, outcome(f, reviews)),
-    el('p', { class: 'why' }, answered ? 'You decided this.' : f.decision.why));
+    el('p', { class: 'why' }, answered ? 'You decided this.' : f.decision.why),
+    el('p', {}, el('strong', {}, 'Fix: '), fixFor(f, reviews)));
   if (fix) {
     const act = el('div', { class: 'act' });
     const plain = (text, onclick) => el('button', { type: 'button', class: 'plain', onclick }, text);
@@ -103,37 +114,38 @@ function finding(f, reviews, fix, alone) {
 /* ---------- My results ---------- */
 
 const time = s => { const m = Math.floor(s / 60); return m < 60 ? plural(m, 'minute') : `${plural(Math.floor(m / 60), 'hour')} ${plural(m % 60, 'minute')}`; };
+/** Each result, and what to do about it. */
 const MEANS = {
-  missed: 'The AI missed what the customer said',
-  understood: 'The AI heard it wrong, but still understood',
-  notes: 'The notes were wrong',
-  unsure: 'Not sure. Only listening can tell',
-  match: 'No mistake found',
+  missed: ['The AI missed what the customer said', 'Check with these customers'],
+  understood: ['The AI heard it wrong, but still understood', 'Teach it the words'],
+  notes: ['The notes were wrong', 'Correct them'],
+  unsure: ['Not sure who was wrong', 'Listen to these'],
+  match: ['No mistake found', 'Nothing to do'],
 };
 
 function drawResults() {
   const real = state.real ?? (state.madeUp || store.inBrowser ? null : {
     campaigns: tally(state.calls, state.reviews), mostlyHindi: state.calls.filter(c => hindi(c) > 0.5).length,
   });
-  for (const id of ['results', 'to-results', 'see-results', 'in-short']) $(id).hidden = !real;
+  for (const id of ['results', 'to-results', 'in-short']) $(id).hidden = !real;
   if (!real) return;
   const sum = key => real.campaigns.reduce((n, t) => n + t[key], 0);
   const groups = Object.keys(MEANS);
   const calls = sum('calls');
   const checked = sum('checked');
   const agreed = sum('agreed');
-  $('in-short').replaceChildren('I ran it on ', el('b', {}, `${calls} real calls`), '. The AI most likely misheard in ', el('b', {}, String(sum('missed') + sum('understood'))), ' of them. I only need to listen to ', el('b', {}, String(sum('unsure'))), '.');
+  $('in-short').replaceChildren('I ran it on ', el('b', {}, `${calls} real calls`), '. The AI most likely misheard in ', el('b', {}, String(sum('missed') + sum('understood'))), ' of them, and my fix file lists ', el('b', {}, `${sum('words')} misheard words`), '.');
   $('results').replaceChildren(
     el('h2', {}, 'How it helped me'),
-    el('p', {}, `I had ${calls} real calls between an AI agent and people looking for a home. Listening to all of them would take more than ${time(sum('seconds'))}. Call check read them ${real.ms ? (real.ms < 1000 ? 'in less than a second' : `in about ${plural(Math.round(real.ms / 1000), 'second')}`) : 'at once'}, and left me ${sum('unsure')} to listen to.`),
+    el('p', {}, `I had ${calls} real calls between an AI agent and people looking for a home. Listening to all of them would take more than ${time(sum('seconds'))}. Misheard read them ${real.ms ? (real.ms < 1000 ? 'in less than a second' : `in about ${plural(Math.round(real.ms / 1000), 'second')}`) : 'at once'}, and told me what to do about each one.`),
     el('div', { class: 'outcome' },
       el('div', {},
         el('div', { class: 'squares', 'aria-hidden': 'true' }, groups.flatMap(s => Array.from({ length: sum(s) }, () => el('i', { class: s })))),
         el('p', { class: 'note' }, 'Each square is one call.')),
-      el('ul', {}, groups.map(s => el('li', { 'data-s': s }, el('i', { class: s, 'aria-hidden': 'true' }), el('strong', {}, String(sum(s))), el('span', {}, MEANS[s]))))),
-    el('p', {}, `Place names were the hardest. They were ${sum('places')} of the ${sum('mistakes')} things the AI heard wrong.`),
+      el('ul', {}, groups.map(s => el('li', { 'data-s': s }, el('i', { class: s, 'aria-hidden': 'true' }), el('strong', {}, String(sum(s))), el('span', {}, MEANS[s][0], el('small', {}, MEANS[s][1])))))),
+    el('p', {}, `My fix file lists ${sum('words')} misheard words. Place names were the hardest: ${sum('places')} of the ${sum('mistakes')} things the AI got wrong.`),
     real.campaigns.length > 1 ? campaignTable(real.campaigns, groups) : '',
-    el('p', { class: 'note' }, `These are the tool's own decisions, made from text. I have checked ${checked || 'none'} of them myself so far${checked ? `, and agreed with ${agreed < checked ? agreed : checked === 1 ? 'it' : 'all of them'}` : ''}.${checked < 30 ? ' That is too few to say how often the tool is right.' : ''} I picked these calls because the customer spoke Hindi or Marathi, mostly so in ${real.mostlyHindi}, and I tuned the rules on them. They do not show how often AI agents mishear in general. The calls themselves are private and are not on this website.`));
+    el('p', { class: 'note' }, `The fixes have not been tried on the AI agent yet, so I cannot say how much they help. These are the tool's own decisions, made from text. I have checked ${checked || 'none'} of them myself so far${checked ? `, and agreed with ${agreed < checked ? agreed : checked === 1 ? 'it' : 'all of them'}` : ''}.${checked < 30 ? ' That is too few to say how often the tool is right.' : ''} I picked these calls because the customer spoke Hindi or Marathi, mostly so in ${real.mostlyHindi}, and I tuned the rules on them. They do not show how often AI agents mishear in general. The calls themselves are private and are not on this website.`));
 }
 
 /** One row for each campaign. The roles keep it a table for screen readers when a phone shows it stacked. */
@@ -144,6 +156,47 @@ function campaignTable(rows, groups) {
     el('tbody', { role: 'rowgroup' }, rows.map(t => el('tr', { role: 'row' }, el('th', { scope: 'row', role: 'rowheader' }, t.campaign),
       columns.map(([label, key]) => el('td', { role: 'cell', 'data-label': label }, String(t[key])))))));
 }
+
+/* ---------- The file with the fixes ---------- */
+
+const FEW = 4;
+/** The first few rows, and how many more are in the file. */
+const few = (rows, draw) => el('ul', {}, rows.slice(0, FEW).map(r => el('li', {}, draw(r))), rows.length > FEW ? el('li', { class: 'note' }, `and ${rows.length - FEW} more in the file`) : null);
+
+const fileText = () => fixFile(fixes(state.calls, state.reviews), {
+  calls: state.calls.length, madeUp: state.madeUp, today: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+});
+
+function drawFixes() {
+  const f = fixes(state.calls, state.reviews);
+  const parts = [
+    [f.words, 'Teach the AI agent these words', () => few(f.words, w => [el('del', {}, w.heard), ' ', el('ins', {}, w.right)])],
+    [f.agent, "Add these lines to the AI agent's instructions", () => el('pre', {}, agentLines(f).slice(0, f.agent.length + FEW).join('\n'))],
+    [f.notes, 'Add these lines to the step that writes the notes', () => el('pre', {}, f.notes.map(l => `- ${l}`).join('\n'))],
+    [f.customers, 'Check with these customers', () => few(f.customers, i => [el('b', {}, i.when || i.id), ' ', i.todo])],
+    [f.correct, 'Correct these notes', () => few(f.correct, i => [el('b', {}, i.when || i.id), ' ', i.todo])],
+    [f.listen, 'Listen to these calls', () => few(f.listen, i => [el('b', {}, i.when || i.id), ' ', i.todo])],
+  ].filter(([rows]) => rows.length);
+  $('file-text').replaceChildren(...(parts.length ? parts.flatMap(([, title, draw]) => [el('h3', {}, title), draw()]) : [el('p', {}, 'No mistakes were found, so there is nothing to fix.')]));
+  $('fixes-title').textContent = state.madeUp ? 'You get one file with the fixes' : 'Your file with the fixes';
+  $('fixes-from').replaceChildren(...(state.madeUp
+    ? ['This one is made from ten made-up calls. ', store.inBrowser ? el('a', { href: '#many' }, 'Get one for your own calls') : 'Import your own calls to get yours.']
+    : [`Made from your ${plural(state.calls.length, 'call')}. It has details from customer calls, so share it only with people who are allowed to see them.`]));
+}
+
+document.addEventListener('click', async e => {
+  const button = e.target.closest('[data-get]');
+  if (!button) return;
+  const say = button.textContent;
+  if (button.dataset.get === 'file') {
+    const url = URL.createObjectURL(new Blob([fileText()], { type: 'text/markdown' }));
+    el('a', { href: url, download: 'misheard-fixes.md' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return;
+  }
+  try { await navigator.clipboard.writeText(fileText()); button.textContent = 'Copied'; } catch { button.textContent = 'Could not copy'; }
+  setTimeout(() => { button.textContent = say; }, 2000);
+});
 
 /* ---------- Try it ---------- */
 
@@ -195,19 +248,6 @@ function row(call) {
   return node;
 }
 
-/** What the AI should have heard, to give to whoever runs the AI agent. */
-function wordList(calls) {
-  const pairs = new Map(calls.flatMap(c => c.result.flags).filter(f => f.type === 'sounds-like' && verdictOf(f, state.reviews) === 'summary').map(f => [`${f.heard} = ${f.after}`, f]));
-  if (!pairs.size) return null;
-  const copy = el('button', { type: 'button', class: 'second', onclick: async () => {
-    try { await navigator.clipboard.writeText([...pairs.keys()].join('\n')); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy'; }
-    setTimeout(() => { copy.textContent = 'Copy the list'; }, 2000);
-  } }, 'Copy the list');
-  return el('div', { class: 'words' }, el('h3', {}, 'Words to teach the AI agent'),
-    el('p', {}, 'Many AI phone agents let you add a list of words they should listen for. These are the ones it got wrong here.'),
-    el('ul', {}, [...pairs.values()].map(f => el('li', {}, correction(f, state.reviews)))), copy);
-}
-
 function drawCalls() {
   const calls = inCampaign();
   const groups = Map.groupBy(calls, c => callStatus(c, state.reviews));
@@ -223,6 +263,7 @@ function drawCalls() {
     el('p', {}, state.madeUp ? 'These are made up. Open one to see what the AI heard, what it should be, and why.'
       : store.inBrowser ? 'They stay in this browser. Open one to see why. You do not have to check them, but you can correct any answer.'
         : 'Keep these on this computer. Open one to see why. You do not have to check them, but you can correct any answer.'),
+    state.madeUp ? null : el('p', { class: 'actions' }, el('button', { type: 'button', class: 'go', 'data-get': 'file' }, 'Download the file'), el('a', { class: 'second', href: '#fixes' }, 'See what is in it')),
     names.length > 1 ? el('div', { class: 'campaign' }, el('label', { for: 'campaign' }, 'Campaign'),
       el('select', { id: 'campaign', onchange: e => { campaign = e.target.value === '' ? null : names[e.target.value].campaign; drawCalls(); $('campaign').focus(); } },
         el('option', { value: '' }, `All campaigns (${state.calls.length})`),
@@ -230,7 +271,6 @@ function drawCalls() {
       : names[0] && !state.madeUp ? el('p', { class: 'note' }, `Campaign: ${names[0].campaign}`) : null,
     el('div', { class: 'tabs', role: 'group', 'aria-label': 'Show' }, tab('all', 'All', calls.length), ORDER.filter(s => groups.has(s)).map(s => tab(s, LABEL[s], groups.get(s).length))),
     el('div', { class: 'list' }, ORDER.filter(s => shown === 'all' || shown === s).flatMap(s => groups.get(s) ?? []).map(row)),
-    wordList(calls),
     mine ? remover() : null,
   ].filter(Boolean));
 }
@@ -259,6 +299,7 @@ async function answer(call, f, verdict) {
   // Keep the call on screen, even when its result just changed.
   if (shown !== 'all') shown = callStatus(call, state.reviews);
   drawResults();
+  drawFixes();
   drawCalls();
   box()?.querySelector('button')?.focus();
 }
@@ -271,6 +312,7 @@ async function refresh() {
   campaign = null;
   open.clear();
   drawResults();
+  drawFixes();
   drawCalls();
   notice = null;
 }

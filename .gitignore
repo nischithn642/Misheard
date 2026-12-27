@@ -1,3 +1,5 @@
 node_modules/
 # Customer calls and review notes. Never commit these.
 data/
+# The file with the fixes has details from customer calls.
+misheard-fixes*.md
