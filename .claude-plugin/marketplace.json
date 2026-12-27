@@ -1,0 +1,14 @@
+{
+  "name": "misheard",
+  "description": "Misheard: finds the words an AI phone agent misheard.",
+  "owner": {
+    "name": "nischithn642"
+  },
+  "plugins": [
+    {
+      "name": "misheard",
+      "source": "./plugin",
+      "description": "Finds the words an AI phone agent misheard, and writes one file with the fixes."
+    }
+  ]
+}

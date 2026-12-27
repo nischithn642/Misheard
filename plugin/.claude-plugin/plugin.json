@@ -1,0 +1,24 @@
+{
+  "name": "misheard",
+  "version": "0.2.0",
+  "description": "Finds the words an AI phone agent misheard, and writes one file with the fixes.",
+  "author": {
+    "name": "nischithn642"
+  },
+  "homepage": "https://nischithn642.github.io/call-check/",
+  "repository": "https://github.com/nischithn642/call-check",
+  "keywords": [
+    "voice-agent",
+    "transcripts",
+    "call-quality"
+  ],
+  "mcpServers": {
+    "misheard": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/skills/misheard/scripts/misheard.mjs",
+        "mcp"
+      ]
+    }
+  }
+}

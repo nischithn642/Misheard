@@ -33,7 +33,10 @@ const SIGN: Record<string, string> = {
 };
 
 /** A rough "how it sounds" spelling. Only for comparing, never for showing. */
-export function sound(text: string): string {
+export const sound = (text: string): string => spelled(text);
+const spelled = remember(spell);
+
+function spell(text: string): string {
   const letters = [...plain(text)];
   let out = '';
   letters.forEach((ch, i) => {
@@ -53,30 +56,62 @@ export function sound(text: string): string {
     .replace(/([bcdgjkpst])h/g, '$1').replace(/(.)\1+/g, '$1');
 }
 
-// Pairs that are easily mixed up on a phone line, so swapping them counts as half a change.
-const CLOSE = new Set(['pb', 'td', 'kg', 'cj', 'mn', 'vb', 'ei', 'ou'].flatMap(p => [p, p[1]! + p[0]!]));
-const swap = (x: string, y: string) => (x === y ? 0 : CLOSE.has(x + y) ? 0.5 : 1);
-
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + swap(a[i - 1]!, b[j - 1]!));
+/** Remembers the answers for texts it has seen, because the same few words are compared again and again. */
+export function remember<T>(work: (text: string) => T, most = 50_000): (text: string) => T {
+  const seen = new Map<string, T>();
+  return text => {
+    let out = seen.get(text);
+    if (out === undefined) {
+      if (seen.size >= most) seen.clear();
+      seen.set(text, out = work(text));
     }
-    row = next;
+    return out;
+  };
+}
+
+// Pairs that are easily mixed up on a phone line, so swapping them counts as half a change.
+const CLOSE = new Uint8Array(128 * 128);
+for (const [a, b] of ['pb', 'td', 'kg', 'cj', 'mn', 'vb', 'ei', 'ou'].map(p => [p.charCodeAt(0), p.charCodeAt(1)] as const)) CLOSE[a * 128 + b] = CLOSE[b * 128 + a] = 1;
+
+/** How many letters have to change to turn one into the other. Both are "how it sounds" spellings, so only a-z and 0-9. */
+function distance(a: string, b: string): number {
+  let row = new Float64Array(b.length + 1).map((_, i) => i);
+  let next = new Float64Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    const x = a.charCodeAt(i - 1);
+    next[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const y = b.charCodeAt(j - 1);
+      const swap = row[j - 1]! + (x === y ? 0 : CLOSE[x * 128 + y] ? 0.5 : 1);
+      const edit = Math.min(row[j]!, next[j - 1]!) + 1;
+      next[j] = swap < edit ? swap : edit;
+    }
+    [row, next] = [next, row];
   }
   return row[b.length]!;
 }
 
 const ratio = (a: string, b: string) => (a || b ? 1 - distance(a, b) / Math.max(a.length, b.length) : 0);
-const bones = (s: string) => s.replace(/[aeiou]/g, '');
+const bones = remember(s => s.replace(/[aeiou]/g, ''));
 
 /** 1 means the same sound, 0 means nothing alike. Consonants count twice: vowels are what gets lost on a phone line. */
-export function alike(a: string, b: string): number {
-  const x = sound(a), y = sound(b);
+export const alike = (a: string, b: string): number => alikeSounds(sound(a), sound(b));
+
+/** The same, for two "how it sounds" spellings. */
+export function alikeSounds(x: string, y: string): number {
   const p = bones(x), q = bones(y);
   // The end of a name is often cut off, so a good start counts for a little extra.
   const start = p.length >= 3 && p.slice(0, 3) === q.slice(0, 3) ? 0.08 : 0;
   return Math.min(1, (ratio(x, y) + 2 * ratio(p, q)) / 3 + start);
+}
+
+/** How close any one to four words in a row in the text come to one of the targets. */
+export function closeness(text: string, targets: string[]): number {
+  const w = words(text);
+  let best = 0;
+  for (let i = 0; i < w.length; i++) for (let n = 1; n <= 4 && i + n <= w.length; n++) {
+    const piece = w.slice(i, i + n).join(' ');
+    for (const target of targets) best = Math.max(best, alike(piece, target));
+  }
+  return best;
 }

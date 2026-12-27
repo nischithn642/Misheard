@@ -62,7 +62,11 @@ const PLACES                                      = [
 /** Marathi joins words like "in" and "of" to the end of a place name: "in Vashi" is वाशीत. */
 const ENDING = '(?:च्या|चा|ची|चे|तल्या|तला|तली|मध्ये|मधे|ला|त)?च?';
 export const PLACE_COUNT = PLACES.length;
+export const PLACE_NAMES = PLACES.map(([name]) => name);
 const PLACE_PATTERNS = PLACES.map(([name, spellings]) => ({ name, pattern: whole(`(?:${spellings})${ENDING}`) }));
+
+/** True when the whole text is a built-in place, so it does not have to be learned. */
+export const isPlace = (text        )          => PLACE_PATTERNS.some(({ pattern }) => pattern.test(plain(text)));
 
 /** Areas that are part of a bigger one, so naming both is not a mismatch. */
 const PART_OF                           = {
@@ -202,13 +206,20 @@ function read(text        )                                    {
 const HEARD_AS                           = { Thane: ['खाने'], 'Navi Mumbai': ['नहीं मुंबई'] };
 export const heardAs = (fact      )           => (fact.kind === 'place' ? HEARD_AS[fact.label] ?? [] : []);
 
+/** "Ninety locks" can be ₹90 lakh, but it can never be ₹80 lakh. */
+export function sameNumber(text        , fact      )          {
+  const numbers = bareNumbers(text);
+  const value = Number(fact.key.split(':')[1]);
+  return !numbers.length || numbers.some(n => n === value || (fact.kind === 'money' && Number((n * 100).toFixed(2)) === value));
+}
+
 /** Ways a fact could be said out loud, to look for something that sounds like it. */
 export function spoken(fact      )           {
-  if (fact.kind === 'place') return [fact.label];
+  if (fact.kind === 'place' || fact.kind === 'name') return [fact.label];
   const value = Number(fact.key.split(':')[1]);
   const big = fact.kind === 'money' && value >= 100;
   const amount = big ? Number((value / 100).toFixed(2)) : value;
   const units = fact.kind === 'size' ? ['bi ech ke'] : big ? ['crore', 'karod'] : ['lakh'];
   const names = [...NUMBER].filter(([w, v]) => v === amount && /^[a-z]+$/.test(w)).map(([w]) => w);
-  return names.flatMap(n => units.map(u => `${n} ${u}`));
+  return [`${amount} ${fact.kind === 'size' ? 'bhk' : units[0]}`, ...names.flatMap(n => units.map(u => `${n} ${u}`))];
 }

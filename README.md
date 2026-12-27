@@ -13,7 +13,9 @@ An AI phone agent writes down every call twice:
 - **On the call:** what the agent heard while it was talking. It answered based on this.
 - **In the notes:** what a separate AI step wrote afterwards, from the recording.
 
-When the two disagree about a place, a budget or a home size, at least one of them is wrong. Misheard finds those calls, decides which one is wrong, and says why. When the text does not show it, it says "Not sure" instead of guessing. It is made for calls about buying homes in Mumbai and Pune, in Hindi, Marathi, English or a mix.
+When the two disagree about a place, a budget or a home size, at least one of them is wrong. Misheard finds those calls, decides which one is wrong, and says why. When the text does not show it, it says "Not sure" instead of guessing. It comes with a [trust score](#the-trust-score), so you know how far to believe it.
+
+It was made for calls about buying homes in Mumbai and Pune, in Hindi, Marathi, English or a mix. Names from other businesses, such as products or towns, it learns from the calls.
 
 ## What you get
 
@@ -30,15 +32,79 @@ One file, `misheard-fixes.md`. A person can read it, and an AI tool can follow i
 
 Parts with nothing in them are left out. The file has details from the calls, so treat it as customer data.
 
-## Two ways to use it
+## Three ways to use it
 
-Both run the same checks.
+All three run the same checks.
 
-| | In the browser | On your computer |
-|---|---|---|
-| Start | [Open the page](https://nischithn642.github.io/call-check/) | `npm start` |
-| Where calls are kept | In that browser | In the `data/` folder, which git ignores |
-| Good for | Trying it, or a small batch | Many calls, or calls that must not leave one computer |
+| | In Claude, or another AI agent | In the browser | On your computer |
+|---|---|---|---|
+| Start | [Install it](#in-claude-or-another-ai-agent) once, then ask | [Open the page](https://nischithn642.github.io/call-check/) | `npm start` |
+| Where calls are kept | In your own file. Nothing is copied | In that browser | In the `data/` folder, which git ignores |
+| Good for | Least work: it finds the file, fits the columns and explains the result | Trying it, or a small batch | Many calls, or calls that must not leave one computer |
+
+## In Claude, or another AI agent
+
+Then you only say something like "Why does our phone agent misunderstand customers? The calls are in this folder." The AI agent finds the file, checks the calls, saves `misheard-fixes.md` next to them, and tells you the trust score. After that it asks 3 questions at most, such as "Is Gokarna the right name?". Each answer is used for every call with the same two words, and is not asked again.
+
+The check itself runs on your computer and sends nothing anywhere. But the AI agent reads the result, and often a few of the calls too, so they go to the company behind it. Use it only if you may share the calls with that company. If not, use one of the other two ways.
+
+It needs [Node](https://nodejs.org). It was tested with version 24.
+
+**Claude Code.** This installs the skill and the MCP server together:
+
+```
+claude plugin marketplace add nischithn642/call-check
+claude plugin install misheard@misheard
+```
+
+**Claude Desktop.** Download [misheard.mcpb](https://nischithn642.github.io/call-check/misheard.mcpb) and open it with Claude Desktop.
+
+**Another AI agent that supports MCP.** Get a copy of this repository, and add this command as an MCP server, with the full path:
+
+```
+node /path/to/call-check/plugin/skills/misheard/scripts/misheard.mjs mcp
+```
+
+**An AI agent that supports skills, but not MCP.** Copy the folder `plugin/skills/misheard` into its skills folder.
+
+**Without an AI agent:**
+
+```
+node plugin/skills/misheard/scripts/misheard.mjs check path/to/calls.csv
+```
+
+It was tried in Claude Code only: as a plugin, as an MCP server on its own, and as a skill on its own, each on 61 made-up calls. The file for Claude Desktop follows the published format but has not been opened there yet. Other AI agents have not been tried.
+
+Your answers are kept in `.misheard/answers.json` in your home folder. Delete that file to start over.
+
+## The trust score
+
+The score says how many of 100 decisions like these should be right. 90 means: of 100 decisions, about 90 or more.
+
+**Where it comes from.** Real calls do not come with the right answers, so the score comes from a test where they are known. A computer voice says a line such as "I am looking in Kandivali", over a noisy phone line. A real speech recogniser writes down what it hears, with real mistakes. From those lines, `trust/` builds made-up calls with notes, and puts mistakes into some of the notes too. The rules were adjusted on one half of the names, and measured on the other half:
+
+| On 1,000 made-up calls | Result |
+|---|---|
+| Decisions that were right | 566 of 569 (99%) |
+| Suggested words that were exactly right | 499 of 502 (99%) |
+| Misheard words it found | 622 of 939 (66%) |
+| Wrong details in the notes it found | 188 of 261 (72%) |
+| Calls settled without a person | 742 of 1,000 (74%) |
+| Calls with no mistake that it flagged anyway | 13 of 119 (11%) |
+| Without any notes: misheard words it found | 195 of 939 (21%) |
+
+So it is careful: what it decides is mostly right, but it misses about one misheard word in three.
+
+**How your score is made.** Each decision rests on one kind of proof, such as "the two words sound the same" or "the agent said it back". For each kind, the score uses a low guess of how often it is right, because 5 right out of 5 proves less than 50 out of 50. Proof with a guess below 75 is not used to decide: the call is marked "Not sure" and the reason says what is most likely. Your score is the average over the decisions on your calls. When you answer a question, your answer counts too.
+
+**What it does not tell you:**
+
+- It is not the accuracy on your calls. Nobody has compared its decisions with your recordings.
+- The voices were computer voices with American accents, saying Indian names in English. Hindi and Marathi were not tested. The result says so when your calls are mostly in those languages.
+- The 1,000 calls reuse 321 recordings. With each recording counted once for each kind of proof, 175 of 178 decisions were right (98%).
+- How the agent replies and which mistakes are in the notes was made up, not measured on real calls.
+
+`npm run trust` runs the test again. It takes about a minute, and needs no recordings: what the recogniser heard is in `trust/heard.json`.
 
 ## In the browser
 
@@ -88,12 +154,13 @@ Then it looks for proof:
 
 | What the call shows | Who was wrong |
 |---|---|
-| The heard words sound like the place, amount or size in the notes, and are not a real one themselves | The AI agent |
-| The agent asked for it, and the short answer it heard has no place, amount or size in it | The AI agent |
-| The agent said one of the two back, and the customer did not say no | Whichever text has the other one |
-| The customer said it more than once, and the notes leave it out | The notes |
+| The heard words sound like the name, amount or size in the notes, and are not a real one themselves | The AI agent |
+| The agent said back what it heard, and the customer did not say no | The notes |
+| The agent heard something odd, but answered with the right word | The AI agent, but it understood |
 | The call is too short for everything in the notes to have been said, at four words a second | The notes |
 | None of these | Not sure |
+
+Some proof sounds good but was wrong too often in the [trust test](#the-trust-score), or came up too rarely to know. An example: the agent asked for the area, and the answer it heard names none. Then the result is "Not sure", with what is most likely.
 
 ## The file it reads
 
@@ -108,6 +175,8 @@ A CSV or JSON file with one call per row. See `samples/example.csv`.
 | `link` | | Where to listen. Must start with `https://` |
 | `customer` | | The same ID for every call with one person |
 | `name` | | Used to hide that name. It is not kept |
+
+In Claude or another AI agent, your columns can have other names, and a transcript can also be a list of turns. The AI agent works that out.
 
 ```
 npm run import -- path/to/calls.csv
@@ -129,19 +198,19 @@ Names, phone numbers and emails are taken out where they can be recognised. **So
 
 ## Limits
 
-- It has been tried on ten made-up calls and on real ones that are not in this repository. The rules were tuned on those same real calls, so they are not a fair test of it. Almost none of its decisions have been compared with the recording yet, so nobody knows how often it is right.
+- It has been tried on ten made-up calls and on real ones that are not in this repository. The rules were tuned on those same real calls, so they are not a fair test of it. Almost none of its decisions on real calls have been compared with the recording yet. The trust score comes from made-up calls, so nobody knows how often it is right on real ones.
 - The real calls were picked because the customer spoke Hindi or Marathi. They do not show how often calls go wrong in general.
 - The notes belong to the customer, not to one call. If someone was called more than once, a detail in the notes may come from another call. Check this before blaming the notes.
 - Customers sometimes talk about their health or their family. Leave those calls out by hand: nothing here does it for you.
 - The fixes have not been tried on a real AI agent yet, so nobody knows how much they help. Adding too many words to an agent's word list can also make it worse. Try them on a few calls first.
 - It reads text. It does not listen. Its decisions are likely, not certain, and only the recording settles it.
 - A call with no mistake found can still have one: if both texts made the same mistake, nothing shows.
-- It knows 55 places around Mumbai and Pune. Add more in `src/facts.ts`. Other places are not checked.
-- It does not check names, dates, times or phone numbers.
+- It knows 55 places around Mumbai and Pune. Other places, products and projects are checked only if it can learn them: the agent says them, the notes of more than one call have them, or the AI agent you use it in passes them on.
+- It does not check names of people, dates, times or phone numbers.
 - It does not play recordings. The file with the fixes links to each one, if your export has a link, and shows the call ID and time.
 - When the agent asked about the budget, a plain "2.5" is read as money. It could be something else.
 - Sentences in the notes that quote the agent are skipped. A customer who repeats the agent word for word can be skipped too.
-- The "sounds close" match can be wrong. On 25 ordinary made-up sentences it matched a place that was not there in 20 of 1,350 tries (each sentence against each of the first 54 places).
+- The "sounds close" match can be wrong. In the trust test, 3 of 569 decisions were.
 
 ## How it is built
 
@@ -154,11 +223,17 @@ TypeScript on Node, with no packages used when it runs. That keeps outside code 
 | `src/facts.ts` | Finds places, money and home sizes in Hindi, Marathi, English or a mix |
 | `src/text.ts` | Compares how two phrases sound |
 | `src/check.ts` | Finds where the two texts disagree |
+| `src/names.ts` | Learns names of products, projects and towns from all calls together |
 | `src/decide.ts` | Decides which one is wrong, and says why |
+| `src/trust.ts`, `src/score.ts` | The trust score. `src/measured.ts` has the numbers from the test |
+| `src/questions.ts` | Picks the few questions that settle the most calls, and uses the answers |
 | `src/fixes.ts` | Writes the file with the fixes |
 | `src/tally.ts` | Counts the results for each campaign |
 | `web/` | The page. `store-browser.js` keeps calls in the browser, `store-server.js` uses the program below |
 | `src/server.ts` | The version on your computer |
+| `src/tool.ts`, `src/mcp.ts`, `src/misheard.ts` | The version for AI agents: the work, the MCP server, and the command line |
+| `plugin/` | What gets installed: the skill, and `scripts/`, built by `npm run build`. Do not edit `scripts/` by hand |
+| `trust/` | The trust test: the lines, what the recogniser heard, and the made-up calls built from them |
 | `docs/` | The public page, built by `npm run build`. Do not edit it by hand |
 | `web/fonts/` | Anek Latin, cut down to the characters the page uses. Its licence is in `OFL.txt` |
 | `web/logo.svg`, `web/logo.png` | The logo: an M made of sound bars, with one bar out of place |

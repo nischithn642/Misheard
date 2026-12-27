@@ -92,11 +92,14 @@ const decisions = (after: string, ...lines: string[]) =>
 test('does not decide without proof', () => {
   assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Thank you.'), [['different', 'unsure', false]], 'nobody said it back');
   assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Two crore?', 'No, not that.'), [['different', 'unsure', false]], 'the customer said no');
-  assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Three crore?', 'Yes.'), [['different', 'summary', true]]);
+  assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Three crore?', 'Yes.'), [['different', 'unsure', false]], 'good proof, but it never came up in the trust test');
   assert.deepEqual(decisions('Wants Kandivali.', 'Which area?', 'Chandivali side.', 'Okay.'), [['sounds-like', 'unsure', false]], 'both are real places');
   assert.deepEqual(decisions('Wants Kandivali.', 'Which area?', 'Chandivali side.', 'Kandivali, sure.'), [['sounds-like', 'summary', true]], 'the agent understood');
   assert.deepEqual(decisions('Wants Wakad.', 'We have homes in Wakad, Aundh, Baner, Kothrud and Hadapsar. Which area?', 'जी मैडम, ठीक है, बोलिए।', 'Okay.'), [['agent-only', 'unsure', false]], 'a polite reply is not a lost answer, and a list is not an offer');
-  assert.deepEqual(decisions('Wants Wakad.', 'Which area are you looking at?', 'Blue kettle near me.', 'Okay.'), [['missing', 'summary', false]], 'the answer it heard names no place');
+  assert.deepEqual(decisions('Wants Wakad.', 'Which area are you looking at?', 'Blue kettle near me.', 'Okay.'), [['missing', 'unsure', false]], 'the answer sounds nothing like it');
+  assert.deepEqual(decisions('Wants Andheri.', 'Which area are you looking at?', 'On the other hand.', 'Okay.'), [['missing', 'unsure', false]], 'a lost answer was right in too few tests');
+  const [lost] = checkCall({ ...samples[0]!, seconds: null, after: 'Wants Andheri.', turns: [{ who: 'agent', text: 'Which area?' }, { who: 'caller', text: 'On the other hand.' }] }).flags;
+  assert.equal(lost!.decision.lean, 'summary', 'but it says what is most likely');
 });
 
 test('names, numbers and emails do not get past the import', () => {

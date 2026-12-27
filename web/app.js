@@ -2,6 +2,7 @@ import * as store from './store.js';
 import { callsFrom, withResults } from './check/clean.js';
 import { facts, PLACE_COUNT } from './check/facts.js';
 import { agentLines, fixes, fixFile, todo, when } from './check/fixes.js';
+import { explain, score } from './check/score.js';
 import { callStatus, flagStatus, hindi, tally, verdictOf } from './check/tally.js';
 
 const $ = id => document.getElementById(id);
@@ -164,7 +165,7 @@ const FEW = 4;
 const few = (rows, draw) => el('ul', {}, rows.slice(0, FEW).map(r => el('li', {}, draw(r))), rows.length > FEW ? el('li', { class: 'note' }, `and ${rows.length - FEW} more in the file`) : null);
 
 const fileText = () => fixFile(fixes(state.calls, state.reviews), {
-  calls: state.calls.length, madeUp: state.madeUp, today: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+  calls: state.calls.length, madeUp: state.madeUp, trust: explain(score(state.calls, state.reviews)), today: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
 });
 
 function drawFixes() {

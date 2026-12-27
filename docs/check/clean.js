@@ -1,6 +1,7 @@
 
 import { checkCall, parseTranscript } from './check.js';
 import { facts, NUMBER } from './facts.js';
+import { learn } from './names.js';
 import { plain, whole } from './text.js';
 
 /** One call as it comes in from a file. Only the transcript is needed. */
@@ -104,12 +105,19 @@ export function callsFrom(rows       )         {
   });
 }
 
-/** The same call always gives the same result, so each one is worked out once. */
-const known = new Map                ();
+/** The same call, next to the same other calls, always gives the same result, so each one is worked out once. */
+let known = new Map                ();
+let knownFor = '';
 
-export const withResults = (calls        ) => calls.map(call => {
-  const key = JSON.stringify(call);
-  const result = known.get(key) ?? checkCall(call);
-  known.set(key, result);
-  return { ...call, result };
-});
+/** Checks the calls together: names and habits that one call cannot show are learned from all of them. */
+export function withResults(calls        , own           = [], line         ) {
+  const context = { ...learn(calls, own), ...(line !== undefined && { line }) };
+  const around = JSON.stringify(context);
+  if (around !== knownFor) { known = new Map(); knownFor = around; }
+  return calls.map(call => {
+    const key = JSON.stringify(call);
+    const result = known.get(key) ?? checkCall(call, context);
+    known.set(key, result);
+    return { ...call, result };
+  });
+}

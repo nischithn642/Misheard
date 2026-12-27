@@ -1,4 +1,5 @@
 
+import { chance } from './score.js';
 import { callStatus, flagStatus, soundPair, verdictOf,              } from './tally.js';
 
 
@@ -17,8 +18,8 @@ import { callStatus, flagStatus, soundPair, verdictOf,              } from './ta
 
 
 
-const A                       = { place: 'a place', money: 'a budget', size: 'a home size' };
-const KINDS         = ['place', 'money', 'size'];
+const A                       = { place: 'a place', money: 'a budget', size: 'a home size', name: 'a name' };
+const KINDS         = ['place', 'name', 'money', 'size'];
 const list = (things          , word = 'and') => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} ${word} ${things.at(-1)}`);
 const isPick = (f      ) => f.type === 'different' || f.type === 'sounds-like';
 
@@ -50,8 +51,8 @@ export function todo(flags        , reviews         )         {
   ].filter(Boolean).join(' ');
 }
 
-export function fixes(calls           , reviews         )        {
-  const pairs = new Map                                                                     ();
+export function fixes(calls           , reviews         , sure                           = chance)        {
+  const pairs = new Map                                                                                   ();
   const heardWrong = new Set      (), lost = new Set      ();
   let invented = false, mixedUp = false, leftOut = false;
   for (const { result } of calls) {
@@ -68,8 +69,9 @@ export function fixes(calls           , reviews         )        {
       const pair = soundPair(f, reviews);
       if (!pair || here.has(pair)) continue;
       here.add(pair);
-      const seen = pairs.get(pair) ?? { heard: f.heard , right: f.after , calls: 0, kind: f.kind };
+      const seen = pairs.get(pair) ?? { heard: f.heard , right: f.after , calls: 0, sure: 0, kind: f.kind };
       seen.calls++;
+      seen.sure = Math.max(seen.sure, reviews[f.id] ? 100 : sure(f.decision.basis));
       pairs.set(pair, seen);
     }
   }
@@ -104,14 +106,14 @@ const safe = (text        ) => text.replace(/[\r\n`]+/g, ' ').replace(/\|/g, '\\
 const link = (url        ) => new URL(url).href.replace(/[()|]/g, c => `%${c.charCodeAt(0).toString(16)}`);
 
 /** The file people take away. Plain Markdown, so a person can read it and an AI tool can follow it. */
-export function fixFile(f       , { calls, madeUp, today }                                                   )         {
+export function fixFile(f       , { calls, madeUp, today, trust }                                                                     )         {
   const table = (head          , rows            ) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---|').join('')}`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
   const block = (lines          ) => ['```text', ...lines.map(l => l.replace(/[\r\n`]+/g, ' ')), '```'].join('\n');
   const items = (rows        , head = 'What was found') => table(['Call', 'When', head], rows.map(i => [i.url ? `[${safe(i.id)}](${link(i.url)})` : safe(i.id), i.when, safe(i.todo)]));
   const parts                             = [];
   if (f.words.length) parts.push(['Teach the AI agent these words',
     'For whoever sets up the AI agent. Many tools have a setting for this, called "keywords", "key terms" or "custom vocabulary".',
-    table(['It heard', 'It should be', 'Calls'], f.words.map(w => [safe(w.heard), safe(w.right), String(w.calls)])) + (f.teach.length ? `\n\nWords to paste into that setting:\n\n${block(f.teach)}` : '')]);
+    table(['It heard', 'It should be', 'Calls', 'Sure, out of 100'], f.words.map(w => [safe(w.heard), safe(w.right), String(w.calls), String(w.sure)])) + (f.teach.length ? `\n\nWords to paste into that setting:\n\n${block(f.teach)}` : '')]);
   if (f.agent.length) parts.push(["Add these lines to the AI agent's instructions", 'For whoever sets up the AI agent.', block(agentLines(f))]);
   if (f.notes.length) parts.push(['Add these lines to the step that writes the notes', 'For whoever sets up the AI agent.', block(f.notes.map(l => `- ${l}`))]);
   if (f.customers.length) parts.push(['Check with these customers', 'For the sales team. The AI agent missed what they said, so it may have answered the wrong thing.', items(f.customers)]);
@@ -122,6 +124,7 @@ export function fixFile(f       , { calls, madeUp, today }                      
     `Made with Misheard on ${today}, from ${calls} ${madeUp ? 'made-up ' : ''}${calls === 1 ? 'call' : 'calls'}.`,
     parts.length ? 'Misheard compared what the AI agent heard with the notes written after each call. It did not listen to the recordings, so these are likely, not certain. Try each change on a few calls first.' : null,
     madeUp ? null : '**This file has details from customer calls.** Share it only with people who are allowed to see them.',
+    ...(trust?.length ? ['## How far to trust this', trust.join('\n\n')] : []),
     ...parts.flatMap(([title, who, body], i) => [`## ${i + 1}. ${title}`, who, body]),
     parts.length ? null : 'No mistakes were found, so there is nothing to fix.',
   ].filter(x => x !== null).join('\n\n') + '\n';
