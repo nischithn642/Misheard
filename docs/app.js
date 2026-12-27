@@ -137,7 +137,7 @@ function drawResults() {
   $('in-short').replaceChildren('I ran it on ', el('b', {}, `${calls} real calls`), '. The AI most likely misheard in ', el('b', {}, String(sum('missed') + sum('understood'))), ' of them, and my fix file lists ', el('b', {}, `${sum('words')} misheard words`), '.');
   $('results').replaceChildren(
     el('h2', {}, 'How it helped me'),
-    el('p', {}, `I had ${calls} real calls between an AI agent and people looking for a home. Listening to all of them would take more than ${time(sum('seconds'))}. Misheard read them ${real.ms ? (real.ms < 1000 ? 'in less than a second' : `in about ${plural(Math.round(real.ms / 1000), 'second')}`) : 'at once'}, and told me what to do about each one.`),
+    el('p', {}, `I ran it on ${calls} real phone calls. Listening to all of them would take more than ${time(sum('seconds'))}. Misheard read them ${real.ms ? (real.ms < 1000 ? 'in less than a second' : `in about ${plural(Math.round(real.ms / 1000), 'second')}`) : 'at once'}, and told me what to do about each one.`),
     el('div', { class: 'outcome' },
       el('div', {},
         el('div', { class: 'squares', 'aria-hidden': 'true' }, groups.flatMap(s => Array.from({ length: sum(s) }, () => el('i', { class: s })))),
@@ -145,7 +145,7 @@ function drawResults() {
       el('ul', {}, groups.map(s => el('li', { 'data-s': s }, el('i', { class: s, 'aria-hidden': 'true' }), el('strong', {}, String(sum(s))), el('span', {}, MEANS[s][0], el('small', {}, MEANS[s][1])))))),
     el('p', {}, `My fix file lists ${sum('words')} misheard words. Place names were the hardest: ${sum('places')} of the ${sum('mistakes')} things the AI got wrong.`),
     real.campaigns.length > 1 ? campaignTable(real.campaigns, groups) : '',
-    el('p', { class: 'note' }, `The fixes have not been tried on the AI agent yet, so I cannot say how much they help. These are the tool's own decisions, made from text. I have checked ${checked || 'none'} of them myself so far${checked ? `, and agreed with ${agreed < checked ? agreed : checked === 1 ? 'it' : 'all of them'}` : ''}.${checked < 30 ? ' That is too few to say how often the tool is right.' : ''} I picked these calls because the customer spoke Hindi or Marathi, mostly so in ${real.mostlyHindi}, and I tuned the rules on them. They do not show how often AI agents mishear in general. The calls themselves are private and are not on this website.`));
+    el('p', { class: 'note' }, `The fixes have not been tried on the AI agent yet, so I cannot say how much they help. These are the tool's own decisions, made from text. I have checked ${checked || 'none'} of them myself so far${checked ? `, and agreed with ${agreed < checked ? agreed : checked === 1 ? 'it' : 'all of them'}` : ''}.${checked < 30 ? ' That is too few to say how often the tool is right.' : ''} I picked these calls because the customer spoke Hindi or Marathi, mostly so in ${real.mostlyHindi}, and I tuned the rules on them. They do not show how often AI agents mishear in general. The calls are private and are not on this website. The example calls are made up.`));
 }
 
 /** One row for each campaign. The roles keep it a table for screen readers when a phone shows it stacked. */
@@ -228,7 +228,6 @@ function body(call) {
         el('ol', { class: 'chat' }, call.turns.map((t, i) => bubble(t.who, lines.has(i) ? marked(t.text, flags.find(f => f.line === i).heard) : t.text))),
         askedAgain ? el('p', { class: 'note' }, `The AI agent asked the customer to repeat ${askedAgain === 1 ? 'once' : `${askedAgain} times`}.`) : null),
       el('div', {}, el('h4', {}, 'Written afterwards'), el('p', { class: 'notes' }, call.after || 'Nothing.'),
-        call.url ? el('p', {}, el('a', { href: call.url, target: '_blank', rel: 'noopener noreferrer' }, 'Listen to the recording')) : null,
         el('p', { class: 'note' }, [length(call.seconds), call.campaign, state.madeUp ? '' : `Call ID ${call.id}`].filter(Boolean).join(', ')))));
 }
 
