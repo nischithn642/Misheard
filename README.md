@@ -13,13 +13,13 @@ There are two ways to use it. Both run the same checks.
 
 | | In the browser | On your computer |
 |---|---|---|
-| Start | Open the page | `npm start` |
+| Start | [Open the page](https://nischithn642.github.io/call-check/) | `npm start` |
 | Where calls are kept | In that browser | In the `data/` folder, which git ignores |
 | Good for | Trying it, or a small batch | Many calls, or calls that must not leave one computer |
 
 ## In the browser
 
-Open the page. It starts with ten made-up calls. Press **Check your own calls** to paste one call or open a file.
+[Open the page](https://nischithn642.github.io/call-check/). It starts with ten made-up calls. Press **Check your own calls** to paste one call or open a file.
 
 The page has no server. Your calls are not sent anywhere, and the browser is told to block the page from contacting other websites. They stay in that browser until you press **Delete my calls from this browser**.
 
