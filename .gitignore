@@ -3,3 +3,7 @@ node_modules/
 data/
 # The file with the fixes has details from customer calls.
 misheard-fixes*.md
+# Working files of the launch video.
+video/.hyperframes/
+video/renders/
+video/snapshots/

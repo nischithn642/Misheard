@@ -1,0 +1,11 @@
+{
+  "name": "misheard-launch-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "npx -y hyperframes@0.10.78 check",
+    "render": "npx -y hyperframes@0.10.78 render --browser-gpu --fps 120 --crf 12 --output renders/full.mp4",
+    "video": "ffmpeg -y -i renders/full.mp4 -vf \"tmix=frames=2,fps=60,hqdn3d=1.5:1.5:4:4,format=yuv420p\" -c:v libx264 -preset medium -b:v 2230k -maxrate 5M -bufsize 8M -x264-params aq-mode=3 -c:a aac -b:a 144k -movflags +faststart misheard-launch.mp4",
+    "picture": "ffmpeg -y -i renders/full.mp4 -an -vf \"tmix=frames=4,fps=20,scale=960:-1:flags=lanczos,hqdn3d=2:2:8:8\" -c:v libwebp -quality 62 -compression_level 3 -loop 0 misheard-launch.webp"
+  }
+}

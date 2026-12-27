@@ -1,0 +1,312 @@
+<!doctype html>
+<!-- The launch video. It is a web page: "npx hyperframes render" turns it into a video file. -->
+<html lang="en" data-resolution="landscape">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>Misheard launch video</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<script src="assets/levels.js"></script>
+<style>
+  @font-face { font-family: Anek; src: url("assets/anek.woff2") format("woff2"); font-weight: 400 700; font-stretch: 85% 100%; }
+  :root { --ink: #f1f3f7; --soft: #a5afbe; --pen: #ff6b4a; --light: #ff9a7d; --panel: rgba(27, 31, 38, .78); --edge: rgba(255, 255, 255, .22); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08090c; }
+  body { font-family: Anek, sans-serif; color: var(--ink); }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #08090c; }
+  #light, #bars { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .scene { position: absolute; inset: 0; perspective: 1700px; visibility: hidden; }
+  .mid { position: absolute; left: 0; right: 0; text-align: center; z-index: 1; }
+  h2 { font-size: 104px; font-weight: 600; font-stretch: 90%; letter-spacing: -.022em; line-height: 1.08; }
+  .small { font-size: 46px; font-weight: 450; color: var(--soft); }
+  .w { display: inline-block; white-space: pre; }
+  .glass { position: absolute; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 28px; box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 60px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25); }
+  .strike { position: relative; display: inline-block; }
+  .strike i { position: absolute; left: -.08em; right: -.08em; top: 50%; height: .075em; border-radius: 9px; background: var(--pen); transform: scaleX(0); transform-origin: left; }
+  .right { color: var(--light); font-weight: 650; }
+
+  #said { top: 372px; font-size: 132px; font-weight: 600; font-stretch: 90%; letter-spacing: -.025em; }
+  #word { position: relative; }
+  #reply { left: 50%; top: 742px; padding: 26px 44px 22px; font-size: 56px; font-weight: 550; white-space: nowrap; }
+  #reply span { color: var(--soft); font-weight: 450; margin-right: .5em; }
+
+  #cards { position: absolute; inset: 0; perspective: 1700px; }
+  .card { background: #161a21; left: 50%; top: 50%; width: 540px; margin: -90px 0 0 -270px; padding: 30px 40px 24px; }
+  .card del { display: block; text-decoration: none; color: var(--soft); font-size: 44px; white-space: nowrap; }
+  .card b { display: block; font-size: 66px; line-height: 1.1; color: var(--ink); font-weight: 650; }
+
+  #mark { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .bar { position: absolute; left: 0; top: 0; border-radius: 99px; background: var(--ink); }
+  .bar.red { background: var(--pen); }
+  .name { position: absolute; left: 800px; top: 424px; font-size: 190px; font-weight: 700; font-stretch: 88%; letter-spacing: -.03em; line-height: 1; clip-path: inset(-20% 0 -20% 0); }
+
+  .sheet { width: 760px; height: 430px; top: 392px; padding: 44px 52px; }
+  .sheet h3 { font-size: 42px; font-weight: 500; color: var(--soft); margin-bottom: 34px; }
+  .sheet p { font-size: 62px; line-height: 1.3; font-weight: 500; }
+  .hot { position: relative; display: inline-block; white-space: nowrap; }
+  .hot u { position: absolute; inset: .02em -.14em .1em; border-radius: 12px; background: rgba(255, 107, 74, .3); z-index: -1; transform: scaleX(0); transform-origin: left; }
+
+  #grid { position: absolute; left: 50%; top: 372px; width: 1326px; height: 468px; margin-left: -663px; transform-style: preserve-3d; }
+  #grid i { position: absolute; width: 60px; height: 60px; border-radius: 13px; background: #39414e; }
+  #pill { left: 50%; top: 890px; padding: 22px 46px 17px; border-radius: 99px; font-size: 52px; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  #file { left: 900px; top: 130px; width: 860px; height: 820px; padding: 0; }
+  #file header { padding: 34px 52px 28px; font-size: 44px; color: var(--soft); border-bottom: 1.5px solid rgba(255,255,255,.14); }
+  #file li { list-style: none; display: flex; align-items: center; gap: 30px; height: 138px; padding: 6px 52px 0; font-size: 52px; font-weight: 550; border-bottom: 1.5px solid rgba(255,255,255,.08); position: relative; }
+  #file li:last-child { border: 0; }
+  #file li s { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,107,74,.42), rgba(255,107,74,0)); opacity: 0; }
+  #file li b { position: relative; width: 16px; height: 46px; margin-top: -8px; border-radius: 9px; background: #4a5361; flex: none; }
+  #file li span { position: relative; }
+  #one { position: absolute; left: 150px; top: 356px; width: 660px; }
+  #one h2 { font-size: 128px; }
+  #one p { margin-top: 34px; font-size: 52px; line-height: 1.3; color: var(--soft); }
+
+  #end h2 { font-size: 96px; }
+  #black { position: absolute; inset: 0; background: #08090c; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="32.28" data-width="1920" data-height="1080">
+  <canvas id="light" width="960" height="540"></canvas>
+  <canvas id="bars" width="1920" height="1080"></canvas>
+
+  <section class="scene" id="call">
+    <p class="mid small" id="who1" style="top:270px">Example call. A customer gives an address.</p>
+    <p class="mid small" id="who2" style="top:270px">What the AI hears</p>
+    <p class="mid" id="said"><span class="w">“</span><span class="w" id="word">Kandivali</span><span class="w">, </span><span class="w v">near </span><span class="w v">the </span><span class="w v">station.”</span></p>
+    <div class="glass" id="reply"><span>AI</span>“Candy Valley. Got it!”</div>
+  </section>
+
+  <section class="scene" id="on">
+    <h2 class="mid" id="on1" style="top:400px">The call goes on.</h2>
+    <h2 class="mid" id="on2" style="top:530px">The mistake <span class="right">stays.</span></h2>
+  </section>
+
+  <section class="scene" id="more">
+    <div id="cards"></div>
+    <h2 class="mid" id="more1" style="top:446px">And it keeps happening.</h2>
+    <p class="mid small" id="more2" style="top:580px">Real mistakes from a test</p>
+  </section>
+
+  <section class="scene" id="logo">
+    <div id="mark"></div>
+    <div class="name" id="name">Misheard</div>
+    <p class="mid small" id="line" style="top:724px;font-size:62px;color:var(--ink)">Finds it. Writes the fix.</p>
+  </section>
+
+  <section class="scene" id="twice">
+    <h2 class="mid" id="tw1" style="top:176px;font-size:84px">The AI writes every call down twice.</h2>
+    <h2 class="mid" id="tw2" style="top:176px;font-size:84px">Misheard works out which one is wrong.</h2>
+    <div class="glass sheet" id="sh1" style="left:150px"><h3>While it is talking</h3><p>“<span class="hot"><u></u><span class="strike">Candy Valley<i></i></span></span>, near the station.”</p></div>
+    <div class="glass sheet" id="sh2" style="left:1010px"><h3>After the call</h3><p>Lives in <span class="hot"><u></u><span id="ok">Kandivali</span></span>, near the station.</p></div>
+    <p class="mid small" id="tw3" style="top:890px;font-size:58px;color:var(--ink)">It was <span class="right">Kandivali</span>.</p>
+  </section>
+
+  <section class="scene" id="real">
+    <h2 class="mid" id="re1" style="top:150px;font-size:92px">I ran it on 102 real calls.</h2>
+    <h2 class="mid" id="re2" style="top:150px;font-size:92px">That is <span class="right">over 2 hours</span> of talking.</h2>
+    <div id="grid"></div>
+    <div class="glass" id="pill"><span id="count">0</span> calls read in seconds</div>
+  </section>
+
+  <section class="scene" id="fix">
+    <div id="one"><h2>You get<br>one file.</h2><p id="one2">Hand it to your team<br>or your AI tool.</p></div>
+    <div class="glass" id="file"><header>misheard-fixes.md</header><ul>
+      <li><s></s><b></b><span>Words to teach the AI</span></li>
+      <li><s></s><b></b><span>Lines for its instructions</span></li>
+      <li><s></s><b></b><span>Customers to check with</span></li>
+      <li><s></s><b></b><span>Notes to correct</span></li>
+      <li><s></s><b></b><span>Calls to listen to</span></li>
+    </ul></div>
+  </section>
+
+  <section class="scene" id="end">
+    <div class="name" id="name2" style="top:264px">Misheard</div>
+    <h2 class="mid" id="end1" style="top:590px">Find and fix what<br>your AI phone agent misheard.</h2>
+  </section>
+
+  <div id="black"></div>
+  <audio id="sound" class="clip" src="assets/sound.m4a" data-start="0" data-duration="32.28" data-track-index="1" data-volume="1"></audio>
+</div>
+
+<script>
+const D = 32.28, B = 2.152, b = B / 4;           // One bar and one beat of the music.
+const at = n => n * B;                            // The time where bar n starts.
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const tl = gsap.timeline({ paused: true });
+const make = (parent, cls, css = {}) => { const e = document.createElement('div'); e.className = cls; Object.assign(e.style, css); parent.append(e); return e; };
+/** The same "random" numbers every time, so every render is the same. */
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+const show = (s, from, to) => { tl.set(s, { visibility: 'visible' }, from); tl.set(s, { visibility: 'hidden' }, to); };
+const blurIn = (s, t, d = .42, more = {}) => tl.fromTo(s, { opacity: 0, scale: .86, filter: 'blur(22px)', ...more }, { opacity: 1, scale: 1, x: 0, y: 0, z: 0, filter: 'blur(0px)', duration: d, ease: 'expo.out', immediateRender: true }, t);
+const blurOut = (s, t, d = .24, scale = 1.16) => tl.to(s, { opacity: 0, scale, filter: 'blur(20px)', duration: d, ease: 'power3.in' }, t - d);
+
+/* 1. The call, and what the AI hears. */
+show('#call', 0, at(3));
+tl.fromTo('#who1', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .5, ease: 'power3.out' }, .1);
+LEVELS.words.forEach(([start], i) => {
+  const target = [['#said .w:nth-child(1)', '#word', '#said .w:nth-child(3)'], ['#said .v:nth-of-type(4)'], ['#said .v:nth-of-type(5)'], ['#said .v:nth-of-type(6)']][i];
+  tl.fromTo(target, { opacity: 0, y: 34, filter: 'blur(14px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .38, ease: 'expo.out' }, start);
+});
+const HIT = at(1.5);
+tl.to('#who1', { opacity: 0, y: -16, duration: .16 }, HIT - .16).fromTo('#who2', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .3, ease: 'power3.out' }, HIT);
+// The word falls apart, letter by letter, and comes back as something else.
+const word = { p: 0 }, FROM = 'Kandivali', TO = 'Candy Valley', NOISE = 'nmdvkbptlieay';
+tl.to(word, { p: 1, duration: .5, ease: 'none', onUpdate() {
+  const p = word.p, long = Math.round(FROM.length + (TO.length - FROM.length) * p);
+  $('#word').textContent = p === 0 ? FROM : p === 1 ? TO : Array.from({ length: long }, (_, i) => (i / long < p * 1.25 - .25 ? TO[i] : i / long > p * 1.6 ? FROM[i] ?? '' : NOISE[(i * 7 + Math.floor(p * 14) * 5) % NOISE.length])).join('');
+} }, HIT - .08);
+tl.to('#word', { color: '#ff6b4a', duration: .2 }, HIT);
+tl.fromTo('#said', { x: 0 }, { x: 0, duration: .4, ease: 'none', onUpdate() { const p = this.progress(); gsap.set('#said', { x: p < 1 ? Math.sin(p * 40) * 16 * (1 - p) : 0 }); } }, HIT);
+tl.fromTo('#reply', { xPercent: -50, opacity: 0, y: 70, rotationX: -40, filter: 'blur(12px)' }, { xPercent: -50, opacity: 1, y: 0, rotationX: 0, filter: 'blur(0px)', duration: .5, ease: 'expo.out' }, LEVELS.agent - .12);
+tl.to('#call', { opacity: 0, scale: 1.12, filter: 'blur(18px)', duration: .24, ease: 'power3.in' }, at(3) - .24);
+
+/* 2. The call goes on. */
+show('#on', at(3), at(4));
+blurIn('#on1', at(3)); blurIn('#on2', at(3.5));
+blurOut('#on1', at(4)); blurOut('#on2', at(4));
+
+/* 3. Mistakes that Whisper, a real speech recogniser, made in the trust test. Each one is word for word in trust/heard.json. */
+const MORE = [['I’m Richard', 'Amritsar'], ['a tortoise tattoo', 'Atorvastatin'], ['dark healing', 'Darjeeling'], ['Monty Lucas', 'Montelukast'], ['Judge Wary', 'Jogeshwari'], ['tell Mr. Dunne', 'Telmisartan']];
+const SPOT = [[-590, -300], [570, 290], [600, -310], [-610, 300], [0, -330], [-10, 330]];
+show('#more', at(4), at(5));
+MORE.forEach(([heard, right], i) => {
+  const card = make($('#cards'), 'glass card');
+  card.innerHTML = `<del><span class="strike">“${heard}”<i style="transform:scaleX(1)"></i></span></del><b>${right}</b>`;
+  const [x, y] = SPOT[i], t = at(4) + i * .17 - .12;
+  // They fly past above and below the words, never across them.
+  tl.fromTo(card, { x: x * .95, y: y * 1.32, z: -1250, rotationY: x / 26, rotationX: -y / 22, opacity: 0 }, { x: x * 1.1, y: y * 1.12, z: 460, rotationY: x / 60, rotationX: -y / 50, duration: 1.9, ease: 'power1.in' }, t);
+  tl.to(card, { opacity: 1, duration: .3, ease: 'none' }, t);
+});
+tl.to('#cards', { opacity: 0, duration: .2, ease: 'none' }, at(5) - .32);
+blurIn('#more1', at(4)); blurOut('#more1', at(5) - .1);
+tl.fromTo('#more2', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .3, ease: 'power3.out' }, at(4) + .12).to('#more2', { opacity: 0, duration: .2 }, at(5) - .3);
+
+/* 4. Five beams of light fall together into the logo, on the lift in the music. */
+const U = 5.2, X0 = 470, Y0 = 540 - 32 * U;
+const LOGO = [[9, 14, 36], [19, 18, 18], [29, 27, 18], [39, 18, 18], [49, 14, 36]].map(([x, y, h]) => ({ x: X0 + (x - 9) * U, y: Y0 + y * U, width: 6 * U, height: h * U }));
+show('#logo', at(5) - .4, at(7));
+LOGO.forEach((to, i) => {
+  const bar = make($('#mark'), i === 2 ? 'bar red' : 'bar');
+  tl.fromTo(bar, { x: 240 + i * 350, y: -1300, width: 12, height: 1200, opacity: 0, boxShadow: '0 0 90px 24px rgba(255,107,74,.75)' }, { y: -60, opacity: 1, duration: .4, ease: 'power2.in' }, at(5) - .4 + i * .03);
+  tl.to(bar, { ...to, duration: .55, ease: 'expo.out', boxShadow: '0 0 0px 0px rgba(255,107,74,0)' }, at(5) + i * .025);
+});
+tl.fromTo('#name', { x: -120, opacity: 0, filter: 'blur(16px)' }, { x: 0, opacity: 1, filter: 'blur(0px)', duration: .6, ease: 'expo.out' }, at(5) + .26);
+tl.fromTo('#line', { opacity: 0, y: 24, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .5, ease: 'expo.out' }, at(6));
+tl.fromTo('#logo', { scale: 1 }, { scale: 1.05, duration: at(2) - .3, ease: 'none' }, at(5));
+tl.to('#logo', { opacity: 0, scale: 1.3, filter: 'blur(20px)', duration: .26, ease: 'power3.in' }, at(7) - .26);
+
+/* 5. Two copies of one call. */
+show('#twice', at(7), at(9));
+blurIn('#tw1', at(7));
+tl.fromTo('#sh1', { x: -900, rotationY: 62, opacity: 0 }, { x: 0, rotationY: 17, opacity: 1, duration: .8, ease: 'expo.out' }, at(7) + .1);
+tl.fromTo('#sh2', { x: 900, rotationY: -62, opacity: 0 }, { x: 0, rotationY: -17, opacity: 1, duration: .8, ease: 'expo.out' }, at(7) + .22);
+tl.to('#sh1', { rotationY: 9, duration: 3.2, ease: 'sine.inOut' }, at(7) + .9).to('#sh2', { rotationY: -9, duration: 3.2, ease: 'sine.inOut' }, at(7) + 1.02);
+tl.to('#twice .hot u', { scaleX: 1, duration: .3, stagger: .12, ease: 'power3.out' }, at(7.5));
+tl.to('#tw1', { opacity: 0, y: -20, filter: 'blur(12px)', duration: .2, ease: 'power2.in' }, at(8) - .2);
+blurIn('#tw2', at(8), .4);
+tl.to('#sh1 .strike i', { scaleX: 1, duration: .26, ease: 'power3.inOut' }, at(8.25)).to('#sh1 .strike', { color: '#a5afbe', duration: .26 }, at(8.25));
+tl.to('#ok', { color: '#ff9a7d', duration: .26 }, at(8.25) + .14);
+tl.fromTo('#tw3', { opacity: 0, y: 30, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .4, ease: 'expo.out' }, at(8.25) + .1);
+tl.to('#twice', { opacity: 0, scale: 1.14, filter: 'blur(18px)', duration: .24, ease: 'power3.in' }, at(9) - .24);
+
+/* 6. The 102 real calls: 8,794 seconds in all, for the 81 with a length. How many went wrong is on the web page and not here, because better rules change it. */
+const READ = at(10.25);
+show('#real', at(9), at(11));
+blurIn('#re1', at(9));
+for (let n = 0; n < 102; n++) {
+  const sq = document.createElement('i'); $('#grid').append(sq);
+  const x = (n % 17) * 78, y = Math.floor(n / 17) * 78;
+  sq.style.left = `${x}px`; sq.style.top = `${y}px`;
+  const far = Math.abs(n % 17 - 8) * .018 + rnd() * .22;
+  tl.fromTo(sq, { x: (x - 624) * 1.6 + (rnd() - .5) * 700, y: (y - 195) * 2 + (rnd() - .5) * 700, z: 900 + rnd() * 700, rotationX: rnd() * 300 - 150, rotationY: rnd() * 300 - 150, opacity: 0 }, { x: 0, y: 0, z: 0, rotationX: 0, rotationY: 0, opacity: 1, duration: .75, ease: 'expo.out' }, at(9) + .05 + far);
+  // Read: they light up one after the other, together with the counter.
+  tl.to(sq, { backgroundColor: '#f1f3f7', boxShadow: '0 0 40px 2px rgba(255,154,125,.5)', duration: .14 }, READ + n * .64 / 102).fromTo(sq, { scale: 1 }, { scale: 1.2, duration: .09, yoyo: true, repeat: 1 }, READ + n * .64 / 102);
+}
+tl.fromTo('#grid', { rotationX: 34 }, { rotationX: 12, duration: at(2), ease: 'power1.out' }, at(9));
+tl.fromTo('#pill', { xPercent: -50, opacity: 0, y: 60 }, { xPercent: -50, opacity: 1, y: 0, duration: .4, ease: 'expo.out' }, READ - .16);
+const count = { n: 0 };
+tl.to(count, { n: 102, duration: .64, ease: 'none', onUpdate: () => { $('#count').textContent = Math.round(count.n); } }, READ);
+tl.to('#re1', { opacity: 0, y: -20, filter: 'blur(12px)', duration: .2, ease: 'power2.in' }, at(10) - .2);
+blurIn('#re2', at(10), .4);
+tl.to('#real', { opacity: 0, scale: 1.14, filter: 'blur(18px)', duration: .24, ease: 'power3.in' }, at(11) - .24);
+
+/* 7. The file. */
+show('#fix', at(11), at(13));
+tl.fromTo('#file', { x: 700, y: 260, z: -500, rotationY: -58, rotationX: 24, opacity: 0 }, { x: 0, y: 0, z: 0, rotationY: -20, rotationX: 5, opacity: 1, duration: .85, ease: 'expo.out' }, at(11));
+tl.to('#file', { rotationY: -9, rotationX: 1, duration: 3.3, ease: 'sine.inOut' }, at(11) + .85);
+tl.fromTo('#one h2', { opacity: 0, x: -80, filter: 'blur(18px)' }, { opacity: 1, x: 0, filter: 'blur(0px)', duration: .5, ease: 'expo.out' }, at(11) + .08);
+$$('#file li').forEach((li, i) => {
+  const t = at(11.5) + i * b * .75;
+  tl.fromTo(li.querySelector('span'), { opacity: .28 }, { opacity: 1, duration: .16 }, t);
+  tl.to(li.querySelector('b'), { backgroundColor: '#ff6b4a', scaleY: 1.25, duration: .14 }, t).to(li.querySelector('b'), { scaleY: 1, duration: .3, ease: 'back.out(3)' }, t + .14);
+  tl.to(li.querySelector('s'), { opacity: 1, duration: .1 }, t).to(li.querySelector('s'), { opacity: .16, duration: .6 }, t + .12);
+});
+tl.fromTo('#one2', { opacity: 0, y: 26, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .5, ease: 'expo.out' }, at(11.75));
+tl.to('#fix', { opacity: 0, scale: 1.14, filter: 'blur(18px)', duration: .24, ease: 'power3.in' }, at(13) - .24);
+
+/* 8. The end. The logo comes back, higher up. */
+show('#end', at(13), D);
+LOGO.forEach((to, i) => {
+  const bar = make($('#end'), i === 2 ? 'bar red' : 'bar', { width: `${to.width}px`, height: `${to.height}px` });
+  tl.fromTo(bar, { x: to.x, y: to.y - 160, scaleY: 0, opacity: 0 }, { scaleY: 1, opacity: 1, duration: .5, ease: 'back.out(1.8)' }, at(13) + i * .05);
+});
+tl.fromTo('#name2', { x: -80, opacity: 0, filter: 'blur(16px)' }, { x: 0, opacity: 1, filter: 'blur(0px)', duration: .5, ease: 'expo.out' }, at(13) + .15);
+blurIn('#end1', at(13.25), .6);
+tl.to('#black', { opacity: 1, duration: .55, ease: 'power1.in' }, D - .6);
+
+/* The light behind everything: [time, x, y, size, brightness]. Text never sits on the brightest part. */
+const GLOW = [
+  [0, 480, 640, 300, .0], [.5, 480, 640, 420, .5], [HIT - .05, 480, 640, 430, .55], [HIT, 480, 660, 620, 1.25], [HIT + .7, 480, 640, 470, .8], [at(3) - .1, 480, 620, 460, .8],
+  [at(3), 480, 640, 700, 1.3], [at(3.5) - .05, 200, 600, 460, .8], [at(3.5), 760, 600, 700, 1.3], [at(4) - .05, 800, 560, 460, .75],
+  [at(4), 480, 270, 520, .5], [at(5) - .5, 480, 270, 420, .5], [at(5) - .02, 480, 270, 300, .5], [at(5), 480, 300, 980, 1.7], [at(5) + .6, 480, 560, 620, 1.1], [at(7) - .1, 480, 580, 560, .95],
+  [at(7), 480, 0, 600, 1.3], [at(8) - .05, 480, 560, 460, .8], [at(8), 480, 560, 640, 1.25], [at(9) - .1, 700, 540, 460, .8],
+  [at(9), 480, 600, 640, 1.2], [at(10) - .05, 480, 600, 420, .55], [at(10), 480, 560, 760, 1.5], [at(10) + .8, 480, 580, 520, .9], [at(11) - .1, 480, 580, 480, .8],
+  [at(11), 900, 100, 760, 1.4], [at(12), 860, 480, 520, .85], [at(13) - .1, 700, 540, 480, .8], [at(13), 480, 560, 820, 1.7], [at(13) + .9, 480, 600, 560, 1], [D, 480, 620, 460, .7],
+];
+const between = (list, t) => { let i = 0; while (i < list.length - 2 && list[i + 1][0] <= t) i++; const [p, q] = [list[i], list[i + 1]], k = Math.min(1, Math.max(0, (t - p[0]) / (q[0] - p[0] || 1))), e = 1 - (1 - k) ** 3; return p.map((v, j) => v + (q[j] - v) * e); };
+const light = $('#light').getContext('2d'), bars = $('#bars').getContext('2d');
+// Fine grain, so the dark colours do not turn into stripes.
+const grain = document.createElement('canvas'); grain.width = grain.height = 256;
+{ const g = grain.getContext('2d'), px = g.createImageData(256, 256); for (let i = 0; i < px.data.length; i += 4) { const v = rnd() * 255; px.data.set([v, v, v, 13], i); } g.putImageData(px, 0, 0); }
+const blob = (x, y, r, a, stops) => { const g = light.createRadialGradient(x, y, 0, x, y, r); for (const [p, c, o] of stops) g.addColorStop(p, `rgba(${c},${Math.min(1, o * a)})`); light.fillStyle = g; light.fillRect(0, 0, 960, 540); };
+const FIRE = [[0, '255,176,118', .95], [.14, '255,132,68', .88], [.34, '244,80,38', .62], [.6, '150,28,16', .32], [.82, '60,10,10', .14], [1, '20,6,8', 0]];
+const EMBER = [[0, '226,60,28', .7], [.5, '140,26,16', .35], [1, '20,6,8', 0]];
+const level = (list, t) => { const i = Math.floor(t * LEVELS.rate); return list[i] ?? 0; };
+
+function frame(t) {
+  light.globalCompositeOperation = 'source-over'; light.fillStyle = '#08090c'; light.fillRect(0, 0, 960, 540);
+  light.globalCompositeOperation = 'lighter';
+  const [, x, y, r, a] = between(GLOW, t);
+  const beat = Math.exp(-((t % b) / b) * 3.2) * (t > at(3) ? .1 : 0), voice = level(LEVELS.voice, t);
+  blob(x + Math.sin(t * .9) * 26, y + 70, r * (1 + voice * .3), a * (.75 + beat + voice * .5) * .8, FIRE);
+  blob(960 - x + Math.cos(t * .7) * 60, 600, r * .8, a * .3, EMBER);
+  light.globalCompositeOperation = 'source-over';
+  // A darker middle, so white text stays easy to read.
+  const dark = light.createRadialGradient(480, 262, 40, 480, 262, 470); dark.addColorStop(0, `rgba(8,9,12,${.62 - .62 * Math.min(1, Math.max(0, (a - 1.1) * 2))})`); dark.addColorStop(1, 'rgba(8,9,12,0)');
+  light.fillStyle = dark; light.fillRect(0, 0, 960, 540);
+  const step = Math.floor(t * 30); light.fillStyle = light.createPattern(grain, 'repeat');
+  light.save(); light.translate(-((step * 97) % 256), -((step * 57) % 256)); light.fillRect(0, 0, 1300, 900); light.restore();
+
+  // The voice as sound bars, only while someone is talking.
+  bars.clearRect(0, 0, 1920, 1080);
+  if (t < at(3)) {
+    const fade = Math.min(1, t * 3) * Math.min(1, (at(3) - t) * 6), wrong = t >= HIT;
+    for (let i = 0; i < 61; i++) {
+      const off = Math.abs(i - 30), v = level(LEVELS.voice, t - off * .018) * (1 - off / 36) * (.55 + .45 * Math.abs(Math.sin(i * 12.9 + Math.floor(t * 15) * 1.7)));
+      const h = 8 + v * 210, w = 10;
+      bars.globalAlpha = fade * (.25 + .75 * Math.min(1, v * 2.2)) * (1 - off / 34); bars.fillStyle = wrong ? '#ff6b4a' : '#f1f3f7';
+      bars.beginPath(); bars.roundRect(960 + (i - 30) * 24 - w / 2, 960 - h / 2, w, h, w / 2); bars.fill();
+    }
+    bars.globalAlpha = 1;
+  }
+}
+const clock = { t: 0 };
+tl.to(clock, { t: D, duration: D, ease: 'none', onUpdate: () => frame(clock.t) }, 0);
+frame(0);
+window.__timelines = window.__timelines || {};
+window.__timelines.main = tl;
+</script>
+</body>
+</html>

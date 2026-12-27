@@ -4,6 +4,10 @@
 
 Finds the words an AI phone agent misheard, and writes one file with the fixes.
 
+[![A 32-second launch video: a customer says "Kandivali", the AI hears "Candy Valley", and Misheard finds the mistake and writes the fix.](video/misheard-launch.webp)](https://nischithn642.github.io/call-check/launch.mp4)
+
+**[Watch it with sound](https://nischithn642.github.io/call-check/launch.mp4)** (32 seconds). The call in it is made up, with computer voices.
+
 An AI phone agent writes down every call twice:
 
 - **On the call:** what the agent heard while it was talking. It answered based on this.
@@ -134,7 +138,7 @@ Names, phone numbers and emails are taken out where they can be recognised. **So
 - A call with no mistake found can still have one: if both texts made the same mistake, nothing shows.
 - It knows 55 places around Mumbai and Pune. Add more in `src/facts.ts`. Other places are not checked.
 - It does not check names, dates, times or phone numbers.
-- It does not play recordings. It links to the page that does, or shows the call ID and time.
+- It does not play recordings. The file with the fixes links to each one, if your export has a link, and shows the call ID and time.
 - When the agent asked about the budget, a plain "2.5" is read as money. It could be something else.
 - Sentences in the notes that quote the agent are skipped. A customer who repeats the agent word for word can be skipped too.
 - The "sounds close" match can be wrong. On 25 ordinary made-up sentences it matched a place that was not there in 20 of 1,350 tries (each sentence against each of the first 54 places).
@@ -158,7 +162,10 @@ TypeScript on Node, with no packages used when it runs. That keeps outside code 
 | `docs/` | The public page, built by `npm run build`. Do not edit it by hand |
 | `web/fonts/` | Anek Latin, cut down to the characters the page uses. Its licence is in `OFL.txt` |
 | `web/logo.svg`, `web/logo.png` | The logo: an M made of sound bars, with one bar out of place |
+| `video/` | The launch video. It is a web page that HyperFrames turns into a video file. `sound.py` mixes the sound |
 
 `npm test` runs the tests. `npm run check` checks the types. `npm run preview` shows the public page on your computer.
 
 To publish: push to GitHub, then in the repository open Settings, Pages, and choose "Deploy from a branch", `main`, `/docs`.
+
+Music in the video: "Rising Game" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Shortened, and mixed with voices and sound effects.

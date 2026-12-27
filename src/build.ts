@@ -21,6 +21,7 @@ export function publicFiles(): Record<string, string | Buffer> {
     'app.js': read('web', 'app.js'),
     'style.css': read('web', 'style.css'),
     'logo.svg': read('web', 'logo.svg'),
+    'launch.mp4': readFileSync(join(ROOT, 'video', 'misheard-launch.mp4')),
     'store.js': read('web', 'store-browser.js'),
     'samples.json': read('samples', 'calls.json'),
     'example.csv': read('samples', 'example.csv'),
