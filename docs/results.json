@@ -1,1 +1,17 @@
-{ "campaigns": [] }
+{
+ "updated": "2026-12-27",
+ "someHindi": 94,
+ "mostlyHindi": 76,
+ "campaigns": [
+  {
+   "campaign": "Campaign 1",
+   "calls": 102,
+   "toCheck": 63,
+   "questions": 90,
+   "answered": 1,
+   "agentWrong": 1,
+   "notesWrong": 0,
+   "cantTell": 0
+  }
+ ]
+}
