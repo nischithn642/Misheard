@@ -3,30 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Finds phone calls where an AI agent may have misheard the customer.">
-<title>Call check</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Call check reads calls between an AI phone agent and a customer, and shows what the AI got wrong.">
+<title>Call check: find what an AI phone agent misheard</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-  <h1>Call check</h1>
-  <div id="progress" hidden>
-    <progress id="bar" max="1" value="0" aria-labelledby="count"></progress>
-    <p id="count" aria-live="polite"></p>
-  </div>
-  <button type="button" id="all" aria-expanded="false" aria-controls="calls">All calls</button>
-  <p id="source"></p>
-  <div id="views">
-    <button type="button" id="to-results">Results</button>
-    <button type="button" id="to-add" hidden>Check your own calls</button>
-  </div>
+  <a class="name" href="#top">Call check</a>
+  <nav aria-label="On this page">
+    <a href="#results" id="to-results" hidden>My results</a>
+    <a href="#how">How it decides</a>
+    <a href="#calls" id="to-calls">Example calls</a>
+  </nav>
+  <a class="go" href="#try">Try it</a>
 </header>
-<div id="layout">
-  <nav id="calls" aria-label="Calls"><div id="campaigns"></div><div id="list"></div></nav>
-  <main id="call"><p>Loading the calls…</p></main>
-</div>
+<main>
+  <section class="hero" id="top">
+    <div>
+      <h1>Find the words an AI phone agent misheard</h1>
+      <p>AI now talks to customers on the phone. Call check reads each call and shows what the AI got wrong.</p>
+      <p class="actions"><a class="go" href="#try">Try it</a><a class="second" href="#results" id="see-results" hidden>See my results</a></p>
+    </div>
+    <figure>
+      <p class="speech">“<del>Candy Valley</del> <ins>Kandivali</ins>, near the station.”</p>
+      <figcaption>The customer asked for Kandivali, an area in Mumbai. The AI agent heard “Candy Valley”. This call is made up.</figcaption>
+    </figure>
+    <p class="result" id="in-short" hidden></p>
+  </section>
+
+  <section id="results" hidden></section>
+
+  <section id="how">
+    <h2>How it decides</h2>
+    <p>The AI writes every call down twice: once while it is talking, and once afterwards from the recording. When the two do not match, one of them is wrong. Call check looks for proof of which one.</p>
+    <table role="table">
+      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Heard while talking</th><th role="columnheader" scope="col">Written afterwards</th><th role="columnheader" scope="col">Call check says</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><td role="cell" data-label="Heard while talking">“Candy Valley”</td><td role="cell" data-label="Written afterwards">Kandivali</td><td role="cell"><strong>The AI misheard.</strong> The two sound alike, and Kandivali is the one it knows as a real place.</td></tr>
+        <tr role="row"><td role="cell" data-label="Heard while talking">₹2 crore</td><td role="cell" data-label="Written afterwards">₹2.5 crore</td><td role="cell"><strong>The notes are wrong.</strong> The AI agent said “two crore” back, and the customer said yes.</td></tr>
+        <tr role="row"><td role="cell" data-label="Heard while talking">“Hello? Hello?”</td><td role="cell" data-label="Written afterwards">3 BHK in Powai, ₹4 crore, visit next weekend</td><td role="cell"><strong>The notes are wrong.</strong> The call lasted 12 seconds. Nobody can say all of that in 12 seconds.</td></tr>
+        <tr role="row"><td role="cell" data-label="Heard while talking">“Anywhere is fine”</td><td role="cell" data-label="Written afterwards">Dombivli, ₹65 lakh</td><td role="cell"><strong>Not sure.</strong> Nothing on the call proves either one, so it does not guess.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="try">
+    <h2>Try it</h2>
+    <p>This call is made up. Change any word, and the answer changes with it.</p>
+    <div class="desk">
+      <form>
+        <label for="transcript">What the AI heard on the call</label>
+        <textarea id="transcript" rows="7" spellcheck="false" aria-describedby="speakers">Agent: Which area are you looking at?
+Customer: Power, close to the lake.
+Agent: And what is your budget?
+Customer: Two crore.
+Agent: Two crore. Is that right?
+Customer: Yes.</textarea>
+        <p class="note" id="speakers">Start each line with “Agent:” or “Customer:”.</p>
+        <label for="notes">The notes written afterwards</label>
+        <textarea id="notes" rows="3" spellcheck="false">Wants a home in Powai, close to the lake. Budget 2 crore.</textarea>
+      </form>
+      <div class="answer" aria-live="polite"><h3>Call check says</h3><div id="answer"><p>Loading…</p></div></div>
+    </div>
+    <p class="note" id="covers"></p>
+    <div id="many" hidden>
+      <h3><label for="file">Have many calls? Open a file</label></h3>
+      <p>CSV or JSON, with a “transcript” and a “notes” column. <a href="./example.csv" download="call-check-example.csv">Download an example file</a>. Your calls stay in this browser. This page has no server to send them to. Only add calls you are allowed to use.</p>
+      <input id="file" type="file" accept=".csv,.json">
+      <p class="error" id="file-error" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="calls"><p>Loading the calls…</p></section>
+</main>
+<footer>
+  <h2>What it cannot do</h2>
+  <p>It reads text. It does not listen to the recording, so its answers are likely, not certain. If the call and the notes have the same mistake, it finds nothing.</p>
+  <p>There is no AI inside. It follows fixed rules, so the same call always gets the same answer.</p>
+  <p><a href="https://github.com/nischithn642/call-check">Read the code and all the limits on GitHub</a></p>
+</footer>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

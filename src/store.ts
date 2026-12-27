@@ -1,13 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Call } from './types.ts';
+import type { Call, Verdict } from './types.ts';
 import { callsIn } from './bring.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 export const DATA = process.env.CALL_CHECK_DATA ?? join(ROOT, 'data');
 export const CALLS = join(DATA, 'calls.json');
-export const VERDICTS = ['live', 'summary', 'neither', 'unsure'] as const;
-export type Verdict = (typeof VERDICTS)[number];
+export const VERDICTS: Verdict[] = ['live', 'summary', 'neither', 'unsure'];
 
 export const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
 

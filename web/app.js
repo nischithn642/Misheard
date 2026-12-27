@@ -1,5 +1,7 @@
 import * as store from './store.js';
-import { tally } from './check/tally.js';
+import { callsFrom, withResults } from './check/clean.js';
+import { facts, PLACE_COUNT } from './check/facts.js';
+import { callStatus, flagStatus, hindi, tally, verdictOf } from './check/tally.js';
 
 const $ = id => document.getElementById(id);
 
@@ -9,295 +11,244 @@ function el(tag, props = {}, ...children) {
   for (const [k, v] of Object.entries(props)) {
     if (k === 'class') node.className = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else if (v !== null && v !== false) node.setAttribute(k, v === true ? '' : v);
+    else if (v !== null && v !== false && v !== undefined) node.setAttribute(k, v === true ? '' : v);
   }
-  node.append(...children.flat().filter(c => c !== null && c !== undefined));
+  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
   return node;
 }
 
 let state = { madeUp: true, calls: [], reviews: {}, real: null };
-/** The call on screen, or null when Results or the page for adding calls is open. */
-let open = null;
-/** The campaign picked in the list, or null for all of them. */
+/** What the list shows: one kind of result or "all", and one campaign or null for all of them. */
+let shown = 'all';
 let campaign = null;
-/** Said once at the top of the next call, after calls were added. */
+/** The calls that are open in the list, by ID. */
+const open = new Set();
+/** Said once above the list, after calls were added. */
 let notice = null;
 
-const inView = () => state.calls.filter(c => campaign === null || c.campaign === campaign);
+const ORDER = ['missed', 'notes', 'unsure', 'understood', 'match'];
+const LABEL = { missed: 'AI missed it', notes: 'Notes wrong', unsure: 'Not sure', understood: 'Heard wrong, still understood', match: 'No mistake found' };
 
-const ORDER = ['silent', 'different', 'sounds-like', 'missing', 'agent-only', 'left-out'];
-const left = call => call.result.flags.filter(f => !state.reviews[f.id]);
-const when = at => (at ? new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const length = s => (s === null ? null : s < 60 ? plural(s, 'second') : `${Math.floor(s / 60)} min ${s % 60} sec`);
-const meta = call => [when(call.at), length(call.seconds)].filter(Boolean).join(', ');
+const when = at => (at ? new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+const length = s => (s === null ? '' : s < 60 ? plural(s, 'second') : `${Math.floor(s / 60)} min ${s % 60} sec`);
 
-/** Two different things were written down, so the reviewer picks one. Otherwise it is a yes or no. */
+/** Two different things were written down. Otherwise only one of the two texts has it. */
 const isPick = f => f.type === 'different' || f.type === 'sounds-like';
-const heardAs = f => (f.type === 'sounds-like' ? `“${f.heard}”` : f.heard);
-const value = f => f.after ?? f.heard;
+const heard = f => f.heard && (f.type === 'sounds-like' || /^[\d.]+$/.test(f.heard) ? `“${f.heard}”` : f.heard);
+const value = f => f.after ?? heard(f);
 
-const short = f => (isPick(f) ? `${heardAs(f)} or ${f.after}?` : `Did they say ${value(f)}?`);
-
-const QUESTION = { place: 'Which place did the customer say?', money: 'What budget did the customer say?', size: 'What home size did the customer say?' };
-const WHY = {
-  silent: v => `The notes say ${v}, but the customer said almost nothing on the call.`,
-  missing: v => `The notes say ${v}, but the AI agent never heard it on the call.`,
-  'agent-only': v => `The notes say ${v}, but on the call only the AI agent said it.`,
-  'left-out': v => `The AI agent heard ${v} on the call, but the notes leave it out.`,
-};
-
-/** The four answers. "live" means what was heard on the call is right, "summary" means the notes are right. */
-function answers(f) {
-  const rest = [['neither', 'Something else'], ['unsure', "Can't tell"]];
-  if (isPick(f)) return [['live', heardAs(f), 'Heard on the call'], ['summary', f.after, 'In the notes'], ...rest];
-  const [yes, no] = f.type === 'left-out' ? ['live', 'summary'] : ['summary', 'live'];
-  return [[yes, 'Yes', 'They said it'], [no, 'No', 'They never said it'], ...rest];
+/** The wrong words crossed out, and the right ones beside them. */
+function correction(f, reviews) {
+  const verdict = verdictOf(f, reviews);
+  if (verdict === 'unsure') return el('span', {}, isPick(f) ? `${heard(f)} or ${f.after}?` : `${value(f)}?`);
+  const [wrong, right] = verdict === 'summary' ? [heard(f), f.after] : verdict === 'live' ? [f.after, heard(f)] : [[heard(f), f.after].filter(Boolean).join(' and '), null];
+  return el('span', {}, wrong && el('del', {}, wrong), wrong && right ? ' ' : null, right && el('ins', {}, right));
 }
 
-function outcome(f, verdict) {
-  if (verdict === 'unsure') return `You could not tell if it was ${isPick(f) ? `${heardAs(f)} or ${f.after}` : value(f)}.`;
-  if (verdict === 'neither') return 'The customer said something else. Both are wrong.';
+function outcome(f, reviews) {
+  const verdict = verdictOf(f, reviews);
+  const sure = Boolean(reviews[f.id]);
+  const said = sure ? 'said' : 'most likely said';
+  const never = sure ? 'never said' : 'most likely never said';
+  if (verdict === 'unsure') return isPick(f) ? `The customer said ${heard(f)} or ${f.after}. The text cannot show which.` : `The customer may have said ${value(f)}. The text cannot show it.`;
+  if (verdict === 'neither') return 'The customer said something else. The AI agent and the notes are both wrong.';
   if (verdict === 'live') {
-    if (isPick(f)) return `The customer said ${heardAs(f)}. The notes are wrong.`;
-    return f.type === 'left-out' ? `The customer said ${f.heard}. The notes missed it.` : `The customer never said ${f.after}. The notes are wrong.`;
+    if (isPick(f)) return `The customer ${said} ${heard(f)}. The notes are wrong.`;
+    return f.type === 'left-out' ? `The customer ${said} ${f.heard}. The notes left it out.` : `The customer ${never} ${f.after}. The notes are wrong.`;
   }
-  if (isPick(f)) return `The customer said ${f.after}. The AI agent misheard.`;
-  return f.type === 'left-out' ? `The customer never said ${f.heard}. The AI agent misheard.` : `The customer said ${f.after}. The AI agent missed it.`;
-}
-
-function drawTop() {
-  const todo = inView().filter(c => c.result.flags.length);
-  const done = todo.filter(c => !left(c).length).length;
-  $('progress').hidden = !todo.length;
-  $('bar').max = todo.length || 1;
-  $('bar').value = done;
-  $('count').textContent = `${done} of ${plural(todo.length, 'call')} checked`;
-  $('source').textContent = state.madeUp ? 'Made-up calls, for trying it out' : store.inBrowser ? 'Your calls. They stay in this browser.' : 'Real calls. Keep them on this computer.';
-}
-
-/** Shows which campaign the calls are from, and lets you pick one when there are more. */
-function drawCampaigns() {
-  const names = tally(state.calls, {});
-  if (!names.some(t => t.campaign === campaign)) campaign = null;
-  const label = t => `${t.campaign} (${t.calls})`;
-  $('campaigns').replaceChildren(...(names.length > 1
-    ? [el('label', { for: 'campaign' }, 'Campaign'),
-      el('select', { id: 'campaign', onchange: e => pickCampaign(e.target.value === '' ? null : names[e.target.value].campaign) },
-        el('option', { value: '' }, `All campaigns (${state.calls.length})`),
-        names.map((t, i) => el('option', { value: String(i), selected: t.campaign === campaign }, label(t))))]
-    : names.map(t => el('p', {}, el('span', { class: 'meta' }, 'Campaign'), label(t)))));
-}
-
-function pickCampaign(name) {
-  campaign = name;
-  drawTop();
-  if (open === null) return drawList();
-  const calls = inView();
-  open = (calls.find(c => left(c).length) ?? calls[0]).id;
-  drawList();
-  drawCall();
-}
-
-function drawList() {
-  const calls = inView();
-  const todo = calls.filter(c => left(c).length);
-  const done = calls.filter(c => c.result.flags.length && !left(c).length);
-  const fine = calls.filter(c => !c.result.flags.length);
-  const row = call => {
-    const { flags } = call.result;
-    const first = left(call)[0] ?? flags[0];
-    const n = left(call).length;
-    return el('li', {}, el('button', { type: 'button', 'data-id': call.id, 'aria-current': call.id === open ? 'true' : null, onclick: () => show(call.id) },
-      el('span', { class: 'title' }, first ? short(first) : call.after ? 'Everything matches' : 'No notes to compare'),
-      el('span', { class: 'meta' }, [when(call.at) || call.campaign, n > 1 ? `${n} questions` : ''].filter(Boolean).join(', '))));
-  };
-  const group = (name, calls, expanded) => (calls.length
-    ? el('details', { open: expanded || calls.some(c => c.id === open) }, el('summary', {}, `${name} (${calls.length})`), el('ol', {}, calls.map(row))) : null);
-  const kept = $('calls').scrollTop;
-  $('list').replaceChildren(...[
-    group('To check', todo, true), group('Checked', done, false), group('No problem found', fine, false),
-  ].filter(Boolean));
-  $('calls').scrollTop = kept;
+  if (f.type === 'left-out') return `The customer ${never} ${f.heard}. The AI agent misheard.`;
+  if (flagStatus(f, reviews) === 'understood') return `The customer ${said} ${f.after}. The AI agent wrote it down wrong, but still understood.`;
+  return `The customer ${said} ${f.after}. The AI agent ${isPick(f) ? 'misheard' : 'missed it'}.`;
 }
 
 /** The heard words, marked inside the line they came from. */
-function marked(text, heard) {
+function marked(text, words) {
   // "₹22 lakh" is how this page writes it. In the line itself, look for the number.
-  if (!text.toLowerCase().includes(heard.toLowerCase())) heard = /[\d.]+/.exec(heard)?.[0] ?? '';
-  const at = heard ? text.toLowerCase().indexOf(heard.toLowerCase()) : -1;
-  return at < 0 ? [text] : [text.slice(0, at), el('mark', {}, text.slice(at, at + heard.length)), text.slice(at + heard.length)];
+  if (!text.toLowerCase().includes(words.toLowerCase())) words = /[\d.]+/.exec(words)?.[0] ?? '';
+  const at = words ? text.toLowerCase().indexOf(words.toLowerCase()) : -1;
+  return at < 0 ? [text] : [text.slice(0, at), el('mark', {}, text.slice(at, at + words.length)), text.slice(at + words.length)];
 }
-
 const bubble = (who, content) => el('li', { class: who }, el('span', { class: 'who' }, who === 'agent' ? 'AI agent' : 'Customer'), el('span', { class: 'said' }, content));
 
-/** The moment on the call: what the agent asked, and the reply it heard. */
-function moment(call, f) {
-  if (f.line === null) return null;
-  const asked = call.turns.slice(0, f.line).findLast(t => t.who === 'agent');
-  const parts = asked?.text.split(/(?<=[?।.!])\s+/u) ?? [];
-  const question = parts.findLast(p => p.includes('?')) ?? parts.at(-1);
-  return el('ol', { class: 'chat' }, question ? bubble('agent', question) : null, bubble('caller', marked(call.turns[f.line].text, f.heard)));
+/** What a person can answer. "live" means what was heard on the call is right, "summary" means the notes are right. */
+function choices(f) {
+  const rest = [['neither', 'Something else'], ['unsure', "Can't tell"]];
+  if (isPick(f)) return [['live', heard(f)], ['summary', f.after], ...rest];
+  const [yes, no] = f.type === 'left-out' ? ['live', 'summary'] : ['summary', 'live'];
+  return [[yes, `Yes, ${value(f)}`], [no, 'No, never'], ...rest];
 }
 
-function drawQuestion(call, f) {
-  const verdict = state.reviews[f.id];
-  if (verdict) {
-    return el('li', { class: 'answered', 'data-flag': f.id }, el('p', {}, outcome(f, verdict)),
-      el('button', { type: 'button', class: 'plain', onclick: () => answer(call, f, null) }, 'Change answer'));
+/** One finding: the correction, what it means, and why. With "fix", a person can put it right. "alone" means the row above already shows the correction. */
+function finding(f, reviews, fix, alone) {
+  const answered = reviews[f.id];
+  const item = el('li', { class: 'finding', 'data-flag': f.id },
+    alone ? null : el('p', { class: 'fix' }, correction(f, reviews)),
+    el('p', {}, outcome(f, reviews)),
+    el('p', { class: 'why' }, answered ? 'You decided this.' : f.decision.why));
+  if (fix) {
+    const act = el('div', { class: 'act' });
+    const plain = (text, onclick) => el('button', { type: 'button', class: 'plain', onclick }, text);
+    const ask = () => {
+      act.replaceChildren(el('p', {}, isPick(f) ? 'What did the customer say?' : `Did the customer say ${value(f)}?`),
+        el('div', { class: 'choices' }, choices(f).map(([v, text]) => el('button', { type: 'button', onclick: () => fix(f, v) }, text))));
+      act.querySelector('button').focus();
+    };
+    act.replaceChildren(plain(f.decision.verdict === 'unsure' && !answered ? 'I know the answer' : 'Change this answer', ask), answered ? plain('Undo my answer', () => fix(f, null)) : '');
+    item.append(act);
   }
-  return el('li', { class: 'question', 'data-flag': f.id },
-    el('h3', {}, isPick(f) ? QUESTION[f.kind] : `Did the customer say ${value(f)}?`),
-    isPick(f) ? null : el('p', { class: 'why' }, WHY[f.type](value(f))),
-    moment(call, f),
-    el('div', { class: 'answers' }, answers(f).map(([v, label, note]) =>
-      el('button', { type: 'button', class: note ? 'main' : '', onclick: () => answer(call, f, v) }, el('span', { class: 'label' }, label), note ? el('span', { class: 'note' }, note) : null))));
+  return item;
 }
 
-const COUNTS = [['Calls', 'calls'], ['With a question', 'toCheck'], ['Questions', 'questions'], ['Answered', 'answered'], ['AI agent wrong', 'agentWrong'], ['Notes wrong', 'notesWrong'], ["Can't tell", 'cantTell']];
+/* ---------- My results ---------- */
 
-/** One row for each campaign. The roles keep it a table for screen readers when a phone shows it stacked. */
-function countsTable(rows) {
-  const row = (name, t) => el('tr', { role: 'row' }, el('th', { scope: 'row', role: 'rowheader' }, name),
-    COUNTS.map(([label, key]) => el('td', { role: 'cell', 'data-label': label }, String(t[key]))));
-  const total = Object.fromEntries(COUNTS.map(([, key]) => [key, rows.reduce((n, t) => n + t[key], 0)]));
-  return el('table', { role: 'table' },
-    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ['Campaign', ...COUNTS.map(c => c[0])].map(c => el('th', { scope: 'col', role: 'columnheader' }, c)))),
-    el('tbody', { role: 'rowgroup' }, rows.map(t => row(t.campaign, t)), rows.length > 1 ? row('All campaigns', total) : null));
-}
+const time = s => { const m = Math.floor(s / 60); return m < 60 ? plural(m, 'minute') : `${plural(Math.floor(m / 60), 'hour')} ${plural(m % 60, 'minute')}`; };
+const MEANS = {
+  missed: 'The AI missed what the customer said',
+  understood: 'The AI heard it wrong, but still understood',
+  notes: 'The notes were wrong',
+  unsure: 'Not sure. Only listening can tell',
+  match: 'No mistake found',
+};
 
 function drawResults() {
-  const { real } = state;
+  const real = state.real ?? (state.madeUp || store.inBrowser ? null : {
+    campaigns: tally(state.calls, state.reviews), mostlyHindi: state.calls.filter(c => hindi(c) > 0.5).length,
+  });
+  for (const id of ['results', 'to-results', 'see-results', 'in-short']) $(id).hidden = !real;
+  if (!real) return;
   const sum = key => real.campaigns.reduce((n, t) => n + t[key], 0);
-  $('call').replaceChildren(...[
-    el('h2', { tabindex: '-1' }, 'Results'),
-    el('p', { class: 'lead' }, 'A question means the call and the notes did not match. Only listening shows which one was wrong. If both were, it counts under both.'),
-    real ? el('section', {}, el('h3', {}, 'Real calls'),
-      el('p', { class: 'lead' }, `Counts from ${sum('calls')} real phone calls about buying homes. The recordings, the text and the names are not on this website. The customer used Hindi or Marathi in ${real.someHindi} of them. In ${real.mostlyHindi}, it was more than half of what they said.`),
-      countsTable(real.campaigns),
-      el('p', { class: 'lead' }, `${sum('answered')} of ${sum('questions')} questions answered so far, up to ${new Date(real.updated).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.${sum('answered') < 30 ? ' That is too few to say how often anyone is wrong.' : ''}`),
-      el('p', { class: 'lead' }, 'These calls were picked because the customer spoke Hindi or Marathi, and the checks were adjusted using them. They do not show how often calls go wrong in general.')) : null,
-    el('section', {}, el('h3', {}, state.madeUp ? 'The made-up calls' : 'Your calls'), countsTable(tally(state.calls, state.reviews))),
-  ].filter(Boolean));
+  const groups = Object.keys(MEANS);
+  const calls = sum('calls');
+  const checked = sum('checked');
+  const agreed = sum('agreed');
+  $('in-short').replaceChildren('I ran it on ', el('b', {}, `${calls} real calls`), '. The AI most likely misheard in ', el('b', {}, String(sum('missed') + sum('understood'))), ' of them. I only need to listen to ', el('b', {}, String(sum('unsure'))), '.');
+  $('results').replaceChildren(
+    el('h2', {}, 'How it helped me'),
+    el('p', {}, `I had ${calls} real calls between an AI agent and people looking for a home. Listening to all of them would take more than ${time(sum('seconds'))}. Call check read them ${real.ms ? (real.ms < 1000 ? 'in less than a second' : `in about ${plural(Math.round(real.ms / 1000), 'second')}`) : 'at once'}, and left me ${sum('unsure')} to listen to.`),
+    el('div', { class: 'outcome' },
+      el('div', {},
+        el('div', { class: 'squares', 'aria-hidden': 'true' }, groups.flatMap(s => Array.from({ length: sum(s) }, () => el('i', { class: s })))),
+        el('p', { class: 'note' }, 'Each square is one call.')),
+      el('ul', {}, groups.map(s => el('li', { 'data-s': s }, el('i', { class: s, 'aria-hidden': 'true' }), el('strong', {}, String(sum(s))), el('span', {}, MEANS[s]))))),
+    el('p', {}, `Place names were the hardest. They were ${sum('places')} of the ${sum('mistakes')} things the AI heard wrong.`),
+    real.campaigns.length > 1 ? campaignTable(real.campaigns, groups) : '',
+    el('p', { class: 'note' }, `These are the tool's own decisions, made from text. I have checked ${checked || 'none'} of them myself so far${checked ? `, and agreed with ${agreed < checked ? agreed : checked === 1 ? 'it' : 'all of them'}` : ''}.${checked < 30 ? ' That is too few to say how often the tool is right.' : ''} I picked these calls because the customer spoke Hindi or Marathi, mostly so in ${real.mostlyHindi}, and I tuned the rules on them. They do not show how often AI agents mishear in general. The calls themselves are private and are not on this website.`));
 }
 
-function drawAdd() {
-  const problem = el('p', { class: 'error', role: 'alert' });
-  const adding = async work => {
-    problem.textContent = '';
-    try {
-      const { ids, skipped } = await work();
-      notice = `Added ${plural(ids.length, 'call')}.${skipped ? ` Skipped ${skipped}: no transcript, or nothing says who is speaking.` : ''}`;
-      campaign = null;
-      await refresh(ids);
-    } catch (e) { problem.textContent = e.message; }
-  };
-  const field = (name, label, hint, input) => el('div', { class: 'field' }, el('label', { for: name }, label), hint ? el('p', { class: 'note', id: `${name}-hint` }, hint) : null, input);
-  const box = (tag, name, props = {}) => el(tag, { id: name, name, ...props });
-  const file = box('input', 'file', { type: 'file', accept: '.csv,.json', 'aria-describedby': 'file-hint', onchange: e => { const [f] = e.target.files; if (f) adding(async () => store.addFile(await f.text())); e.target.value = ''; } });
-  const mine = state.madeUp ? 0 : state.calls.length;
-  const remove = el('div', { class: 'remove' });
-  const ask = sure => remove.replaceChildren(...(sure
-    ? [el('p', {}, `Delete ${plural(mine, 'call')} and your answers? They cannot be brought back.`),
-      el('button', { type: 'button', class: 'plain', onclick: () => { store.clear(); campaign = null; refresh(); } }, 'Delete them'),
-      el('button', { type: 'button', class: 'plain', onclick: () => { ask(false); remove.querySelector('button').focus(); } }, 'Keep them')]
-    : [el('button', { type: 'button', class: 'plain', onclick: () => { ask(true); remove.querySelector('button').focus(); } }, 'Delete my calls from this browser')]));
-  if (mine) ask(false);
-  $('call').replaceChildren(...[
-    el('h2', { tabindex: '-1' }, 'Check your own calls'),
-    el('p', { class: 'lead' }, 'Your calls stay in this browser. This page has no server to send them to, and it is blocked from contacting any other website. Only add calls you are allowed to use.'),
-    el('p', { class: 'lead' }, `It checks budgets in lakh and crore, home sizes in BHK, and ${store.places} places around Mumbai and Pune, said in English, Hindi or Marathi.`),
-    problem,
-    el('section', {}, el('h3', {}, 'Many calls'),
-      field('file', 'CSV or JSON file', 'It needs a "transcript" and a "notes" column. "campaign", "date", "seconds" and "link" are optional. Start each transcript line with "Agent:" or "Customer:".', file),
-      el('p', {}, el('a', { href: './example.csv', download: 'call-check-example.csv' }, 'Download an example file'))),
-    el('form', { onsubmit: e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); adding(async () => store.addOne(f)); } }, el('h3', {}, 'One call'),
-      field('transcript', 'What the AI heard on the call', 'Start each line with "Agent:" or "Customer:".', box('textarea', 'transcript', { rows: '7', required: true, 'aria-describedby': 'transcript-hint' })),
-      field('notes', 'The notes written after the call', null, box('textarea', 'notes', { rows: '3', required: true })),
-      field('campaign-name', 'Campaign (optional)', null, box('input', 'campaign-name', { name: 'campaign', type: 'text', autocomplete: 'off' })),
-      field('link', 'Link to the recording (optional)', null, box('input', 'link', { type: 'url', placeholder: 'https://', autocomplete: 'off' })),
-      el('button', { type: 'submit', class: 'go' }, 'Check this call')),
-    mine ? remove : null,
-  ].filter(Boolean));
+/** One row for each campaign. The roles keep it a table for screen readers when a phone shows it stacked. */
+function campaignTable(rows, groups) {
+  const columns = [['Calls', 'calls'], ...groups.map(s => [LABEL[s], s])];
+  return el('table', { role: 'table', class: 'numbers' },
+    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ['Campaign', ...columns.map(c => c[0])].map(c => el('th', { scope: 'col', role: 'columnheader' }, c)))),
+    el('tbody', { role: 'rowgroup' }, rows.map(t => el('tr', { role: 'row' }, el('th', { scope: 'row', role: 'rowheader' }, t.campaign),
+      columns.map(([label, key]) => el('td', { role: 'cell', 'data-label': label }, String(t[key])))))));
 }
 
-/** Opens Results or the page for adding calls. */
-function view(draw) {
-  open = null;
-  notice = null;
-  menu(false);
-  drawTop();
-  drawList();
-  draw();
-  mark(draw);
-  scrollTo(0, 0);
-  $('call').querySelector('h2').focus({ preventScroll: true });
-}
-function mark(draw) {
-  for (const [id, d] of [['to-results', drawResults], ['to-add', drawAdd]]) draw === d ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
-}
-$('to-results').addEventListener('click', () => view(drawResults));
-$('to-add').addEventListener('click', () => view(drawAdd));
+/* ---------- Try it ---------- */
 
-function intro() {
-  if (Object.keys(state.reviews).length) return null;
-  return el('div', { class: 'intro' },
-    el('p', {}, 'The AI writes down each call twice: once while it talks to the customer, and again in its notes afterwards. These are calls where the two do not match.'),
-    state.madeUp
-      ? el('p', {}, 'These calls are made up and have no recording. Pick any answer to see how it works', ...(store.inBrowser ? [', or ', el('button', { type: 'button', class: 'plain', onclick: () => view(drawAdd) }, 'check your own calls'), '.'] : ['.']))
-      : el('p', {}, 'Listen to the recording, then pick what the customer really said.'));
+function drawAnswer() {
+  const [transcript, notes] = [$('transcript').value, $('notes').value];
+  const say = text => $('answer').replaceChildren(el('p', {}, text));
+  if (!transcript.trim()) return say('Type what the AI heard on the call.');
+  if (!notes.trim()) return say('Type the notes too, so there is something to compare.');
+  const [call] = withResults(callsFrom([{ transcript, notes }]));
+  if (!call) return say('Start each line of the call with “Agent:” or “Customer:”, so it can tell who is speaking.');
+  const { flags } = call.result;
+  if (flags.length) return $('answer').replaceChildren(el('ol', {}, flags.map(f => finding(f, {}))));
+  const same = facts(call.after).map(f => f.label);
+  say(same.length ? `No mistake found. The call and the notes both say ${new Intl.ListFormat('en').format(same)}.` : 'It found nothing to compare. The notes have no place, budget or home size that it knows.');
 }
 
-function drawCall() {
-  const call = state.calls.find(c => c.id === open);
-  if (!call) return $('call').replaceChildren(el('p', {}, 'No calls yet. Import some first: the README says how.'));
-  const { flags, askedAgain, tooShort } = call.result;
-  const todo = left(call).length;
-  const next = nextCall();
+/* ---------- The calls ---------- */
+
+const inCampaign = () => state.calls.filter(c => campaign === null || c.campaign === campaign);
+
+function body(call) {
+  const { flags, askedAgain } = call.result;
   const lines = new Set(flags.map(f => f.line));
-  $('call').replaceChildren(...[
+  return el('div', { class: 'body' },
+    flags.length ? el('ol', {}, flags.map(f => finding(f, state.reviews, (g, v) => answer(call, g, v), flags.length === 1)))
+      : el('p', {}, call.after ? 'The places, budgets and home sizes are the same on the call and in the notes.' : 'Nothing was written after this call.'),
+    el('div', { class: 'both' },
+      el('div', {}, el('h4', {}, 'Heard while talking'),
+        el('ol', { class: 'chat' }, call.turns.map((t, i) => bubble(t.who, lines.has(i) ? marked(t.text, flags.find(f => f.line === i).heard) : t.text))),
+        askedAgain ? el('p', { class: 'note' }, `The AI agent asked the customer to repeat ${askedAgain === 1 ? 'once' : `${askedAgain} times`}.`) : null),
+      el('div', {}, el('h4', {}, 'Written afterwards'), el('p', { class: 'notes' }, call.after || 'Nothing.'),
+        call.url ? el('p', {}, el('a', { href: call.url, target: '_blank', rel: 'noopener noreferrer' }, 'Listen to the recording')) : null,
+        el('p', { class: 'note' }, [length(call.seconds), call.campaign, state.madeUp ? '' : `Call ID ${call.id}`].filter(Boolean).join(', ')))));
+}
+
+function row(call) {
+  const { flags } = call.result;
+  const status = callStatus(call, state.reviews);
+  const title = flags.length ? flags.slice(0, 3).flatMap((f, i) => [i ? ', ' : null, correction(f, state.reviews)]) : [call.after || 'No notes to compare'];
+  const node = el('details', { class: 'call', 'data-id': call.id, open: open.has(call.id) },
+    el('summary', {}, el('i', { class: status, 'aria-hidden': 'true' }), el('span', { class: flags.length ? 'title' : 'title quiet' }, title, flags.length > 3 ? ` and ${flags.length - 3} more` : null),
+      el('span', { class: 'status' }, LABEL[status]), el('span', { class: 'when' }, when(call.at))),
+    open.has(call.id) ? body(call) : null);
+  node.addEventListener('toggle', () => {
+    if (!node.open) return void open.delete(call.id);
+    open.add(call.id);
+    if (!node.querySelector('.body')) node.append(body(call));
+  });
+  return node;
+}
+
+/** What the AI should have heard, to give to whoever runs the AI agent. */
+function wordList(calls) {
+  const pairs = new Map(calls.flatMap(c => c.result.flags).filter(f => f.type === 'sounds-like' && verdictOf(f, state.reviews) === 'summary').map(f => [`${f.heard} = ${f.after}`, f]));
+  if (!pairs.size) return null;
+  const copy = el('button', { type: 'button', class: 'second', onclick: async () => {
+    try { await navigator.clipboard.writeText([...pairs.keys()].join('\n')); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy'; }
+    setTimeout(() => { copy.textContent = 'Copy the list'; }, 2000);
+  } }, 'Copy the list');
+  return el('div', { class: 'words' }, el('h3', {}, 'Words to teach the AI agent'),
+    el('p', {}, 'Many AI phone agents let you add a list of words they should listen for. These are the ones it got wrong here.'),
+    el('ul', {}, [...pairs.values()].map(f => el('li', {}, correction(f, state.reviews)))), copy);
+}
+
+function drawCalls() {
+  const calls = inCampaign();
+  const groups = Map.groupBy(calls, c => callStatus(c, state.reviews));
+  if (shown !== 'all' && !groups.has(shown)) shown = 'all';
+  const names = tally(state.calls, {});
+  const tab = (key, text, n) => el('button', { type: 'button', 'data-tab': key, 'aria-pressed': String(shown === key), onclick: () => { shown = key; drawCalls(); $('calls').querySelector(`[data-tab="${key}"]`).focus(); } }, `${text} `, el('b', {}, String(n)));
+  const mine = store.inBrowser && !state.madeUp;
+  const title = state.madeUp ? 'Example calls' : store.inBrowser ? 'Your calls' : 'Real calls';
+  $('to-calls').textContent = title;
+  $('calls').replaceChildren(...[
+    el('h2', { tabindex: '-1' }, title),
     notice ? el('p', { class: 'notice', role: 'status' }, notice) : null,
-    intro(),
-    el('div', { class: 'top' },
-      el('div', {}, el('h2', { tabindex: '-1' }, !flags.length ? (call.after ? 'Everything matches' : 'No notes to compare') : todo ? plural(todo, 'question') + ' about this call' : 'This call is done'), el('p', { class: 'meta' }, meta(call))),
-      !flags.length || todo
-        ? call.url ? el('a', { class: 'go', href: call.url, target: '_blank', rel: 'noopener noreferrer' }, 'Listen to the recording') : null
-        : next ? el('button', { type: 'button', class: 'go', onclick: () => show(next.id) }, 'Next call') : null),
-    flags.length && !todo && !next ? el('p', {}, campaign === null ? 'That was the last one. Every call is checked.' : 'That was the last one in this campaign.') : null,
-    todo && !call.url && !state.madeUp ? el('p', {}, 'There is no link to this recording. Find it where you keep your calls, listen, then answer.') : null,
-    flags.length ? null : el('p', {}, call.after ? 'The places, budgets and home sizes are the same in both. You do not need to do anything.' : 'Nothing was written after this call.'),
-    tooShort ? el('p', { class: 'warn' }, `The notes may be made up. Saying all of this takes about ${plural(tooShort.needs, 'second')} even when talking very fast, and the call lasted ${tooShort.had}.`) : null,
-    flags.length ? el('ol', { class: 'questions' }, flags.map(f => drawQuestion(call, f))) : null,
-    el('section', {}, el('h3', {}, 'Notes written after the call'), el('p', { class: 'notes' }, call.after || 'None.')),
-    el('section', {}, el('h3', {}, 'The whole call, as the AI agent heard it'),
-      askedAgain ? el('p', { class: 'why' }, `The AI agent asked the customer to repeat ${askedAgain === 1 ? 'once' : `${askedAgain} times`}.`) : null,
-      el('ol', { class: 'chat' }, call.turns.map((t, i) => { const b = bubble(t.who, t.text); if (lines.has(i)) b.classList.add('here'); return b; }))),
-    el('p', { class: 'meta id' }, `Campaign: ${call.campaign}. Call ID: ${call.id}`),
+    el('p', {}, state.madeUp ? 'These are made up. Open one to see what the AI heard, what it should be, and why.'
+      : store.inBrowser ? 'They stay in this browser. Open one to see why. You do not have to check them, but you can correct any answer.'
+        : 'Keep these on this computer. Open one to see why. You do not have to check them, but you can correct any answer.'),
+    names.length > 1 ? el('div', { class: 'campaign' }, el('label', { for: 'campaign' }, 'Campaign'),
+      el('select', { id: 'campaign', onchange: e => { campaign = e.target.value === '' ? null : names[e.target.value].campaign; drawCalls(); $('campaign').focus(); } },
+        el('option', { value: '' }, `All campaigns (${state.calls.length})`),
+        names.map((t, i) => el('option', { value: String(i), selected: t.campaign === campaign }, `${t.campaign} (${t.calls})`))))
+      : names[0] && !state.madeUp ? el('p', { class: 'note' }, `Campaign: ${names[0].campaign}`) : null,
+    el('div', { class: 'tabs', role: 'group', 'aria-label': 'Show' }, tab('all', 'All', calls.length), ORDER.filter(s => groups.has(s)).map(s => tab(s, LABEL[s], groups.get(s).length))),
+    el('div', { class: 'list' }, ORDER.filter(s => shown === 'all' || shown === s).flatMap(s => groups.get(s) ?? []).map(row)),
+    wordList(calls),
+    mine ? remover() : null,
   ].filter(Boolean));
 }
 
-/** The next call down the list that still has a question, starting again from the top if needed. */
-function nextCall() {
-  const calls = inView();
-  const at = calls.findIndex(c => c.id === open);
-  return [...calls.slice(at + 1), ...calls.slice(0, Math.max(at, 0))].find(c => left(c).length);
-}
-
-function show(id, first) {
-  if (open !== id && open !== null) notice = null;
-  open = id;
-  mark(null);
-  menu(false);
-  drawList();
-  drawCall();
-  if (first) return;
-  scrollTo(0, 0);
-  $('call').querySelector('h2')?.focus({ preventScroll: true });
-  $('calls').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+function remover() {
+  const box = el('div', { class: 'remove' });
+  const plain = (text, onclick) => el('button', { type: 'button', class: 'plain', onclick }, text);
+  const ask = sure => box.replaceChildren(...(sure
+    ? [el('p', {}, `Delete ${plural(state.calls.length, 'call')} and your answers? They cannot be brought back.`),
+      plain('Delete them', async () => { store.clear(); await refresh(); $('calls').querySelector('h2').focus(); }),
+      plain('Keep them', () => { ask(false); box.querySelector('button').focus(); })]
+    : [plain('Delete my calls from this browser', () => { ask(true); box.querySelector('button').focus(); })]));
+  ask(false);
+  return box;
 }
 
 async function answer(call, f, verdict) {
-  const box = () => $('call').querySelector(`[data-flag="${CSS.escape(f.id)}"]`);
+  const box = () => $('calls').querySelector(`[data-flag="${CSS.escape(f.id)}"]`);
   try { await store.save(f.id, verdict); } catch {
     box()?.querySelector('.error')?.remove();
     box()?.append(el('p', { class: 'error', role: 'alert' }, `Your answer was not saved. ${store.trouble}`));
@@ -305,39 +256,42 @@ async function answer(call, f, verdict) {
   }
   if (verdict) state.reviews[f.id] = verdict;
   else delete state.reviews[f.id];
-  if (open !== call.id) return;
-  drawTop();
-  drawList();
-  drawCall();
-  // Keep the keyboard where the work is: the next open question, or the Next call button.
-  (verdict ? $('call').querySelector('.question button') ?? $('call').querySelector('.go') : box()?.querySelector('button'))?.focus();
+  // Keep the call on screen, even when its result just changed.
+  if (shown !== 'all') shown = callStatus(call, state.reviews);
+  drawResults();
+  drawCalls();
+  box()?.querySelector('button')?.focus();
 }
 
-/** On a phone the list of calls opens over the page. */
-function menu(on) {
-  document.body.classList.toggle('listing', on);
-  $('all').setAttribute('aria-expanded', String(on));
-  $('all').textContent = on ? 'Close list' : 'All calls';
-}
-$('all').addEventListener('click', () => menu(!document.body.classList.contains('listing')));
-
-/** Loads the calls again, then opens the first of these IDs that has a question, or else the first call that does. */
-async function refresh(ids = []) {
+/** Loads the calls again and draws everything that depends on them. */
+async function refresh() {
   state = await store.load();
-  // The most serious question first, then the newest call.
-  const rank = c => (c.result.flags.length ? ORDER.indexOf(c.result.flags[0].type) : ORDER.length);
-  state.calls.sort((a, b) => rank(a) - rank(b) || b.at.localeCompare(a.at));
-  drawTop();
-  drawCampaigns();
-  const added = state.calls.filter(c => ids.includes(c.id));
-  const first = added.find(c => left(c).length) ?? added[0] ?? state.calls.find(c => left(c).length) ?? state.calls[0];
-  open = null;
-  show(first?.id ?? null, !document.activeElement || document.activeElement === document.body);
+  state.calls.sort((a, b) => b.at.localeCompare(a.at));
+  shown = 'all';
+  campaign = null;
+  open.clear();
+  drawResults();
+  drawCalls();
+  notice = null;
 }
 
-try {
-  $('to-add').hidden = !store.inBrowser;
-  await refresh();
-} catch (e) {
-  $('call').replaceChildren(el('p', { class: 'error', role: 'alert' }, `The calls could not be loaded. Reload this page. ${store.trouble} (${e.message})`));
+$('covers').textContent = `It knows ${PLACE_COUNT} places around Mumbai and Pune, budgets in lakh and crore, and home sizes in BHK, in English, Hindi and Marathi. Nothing you type here is saved or sent anywhere.`;
+for (const id of ['transcript', 'notes']) $(id).addEventListener('input', drawAnswer);
+$('many').hidden = !store.inBrowser;
+$('file').addEventListener('change', async e => {
+  const [file] = e.target.files;
+  if (!file) return;
+  $('file-error').textContent = '';
+  try {
+    const { ids, skipped } = store.addFile(await file.text());
+    notice = `Read ${plural(ids.length, 'call')}.${skipped ? ` Skipped ${skipped}: no transcript, or nothing says who is speaking.` : ''}`;
+    await refresh();
+    $('calls').querySelector('h2').focus();
+  } catch (problem) { $('file-error').textContent = problem.message; }
+  e.target.value = '';
+});
+
+drawAnswer();
+try { await refresh(); } catch (e) {
+  $('calls').replaceChildren(el('p', { class: 'error', role: 'alert' }, `The calls could not be loaded. Reload this page. ${store.trouble} (${e.message})`));
 }

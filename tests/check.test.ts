@@ -50,11 +50,11 @@ const flagsOf = (id: string) => checkCall(samples.find(c => c.id === id)!).flags
 test('finds what is wrong in each made-up call, and nothing else', () => {
   assert.equal(samples.length, 10, 'the missed call has no transcript, so it is left out');
   assert.deepEqual(flagsOf('demo-01'), []);
-  assert.deepEqual(flagsOf('demo-02'), [['sounds-like', 'Kandivali', 'कंडी वाली']]);
+  assert.deepEqual(flagsOf('demo-02'), [['sounds-like', 'Kandivali', 'Candy Valley']]);
   assert.deepEqual(flagsOf('demo-03'), [['different', '₹2.5 crore', '₹2 crore']]);
   assert.deepEqual(flagsOf('demo-04'), [['sounds-like', '2 BHK', 'टू बी एक के']]);
   assert.deepEqual(flagsOf('demo-05').map(f => f[0]), ['silent', 'silent', 'silent']);
-  assert.deepEqual(flagsOf('demo-06'), [['agent-only', 'Vashi', null]]);
+  assert.deepEqual(flagsOf('demo-06'), [], 'the customer said yes to what the agent offered');
   assert.deepEqual(flagsOf('demo-07'), [['sounds-like', 'Baner', 'बैनर']]);
   assert.deepEqual(flagsOf('demo-08'), [['left-out', null, '3 BHK'], ['left-out', null, '₹3.5 crore']]);
   assert.deepEqual(flagsOf('demo-09'), []);
@@ -72,6 +72,31 @@ test('notices a summary too long for the call, and repeated "say that again"', (
 test('a call with no summary raises nothing', () => {
   const call = { ...samples[0]!, after: '' };
   assert.deepEqual(checkCall(call), { flags: [], askedAgain: 0, tooShort: null });
+});
+
+test('decides who was wrong in each made-up call', () => {
+  const decided = (id: string) => [...new Set(checkCall(samples.find(c => c.id === id)!).flags.map(f => f.decision.verdict + (f.decision.understood ? ', understood' : '')))];
+  assert.deepEqual(decided('demo-02'), ['summary']);
+  assert.deepEqual(decided('demo-03'), ['live']);
+  assert.deepEqual(decided('demo-04'), ['summary']);
+  assert.deepEqual(decided('demo-05'), ['live']);
+  assert.deepEqual(decided('demo-07'), ['summary, understood']);
+  assert.deepEqual(decided('demo-08'), ['live']);
+  assert.deepEqual(decided('demo-10'), ['unsure']);
+});
+
+/** A short made-up call, one string per line, starting with the agent. */
+const decisions = (after: string, ...lines: string[]) =>
+  checkCall({ ...samples[0]!, seconds: null, after, turns: lines.map((text, i) => ({ who: i % 2 ? 'caller' as const : 'agent' as const, text })) }).flags.map(f => [f.type, f.decision.verdict, f.decision.understood]);
+
+test('does not decide without proof', () => {
+  assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Thank you.'), [['different', 'unsure', false]], 'nobody said it back');
+  assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Two crore?', 'No, not that.'), [['different', 'unsure', false]], 'the customer said no');
+  assert.deepEqual(decisions('Budget 3 crore.', 'What is your budget?', 'दो करोड़।', 'Three crore?', 'Yes.'), [['different', 'summary', true]]);
+  assert.deepEqual(decisions('Wants Kandivali.', 'Which area?', 'Chandivali side.', 'Okay.'), [['sounds-like', 'unsure', false]], 'both are real places');
+  assert.deepEqual(decisions('Wants Kandivali.', 'Which area?', 'Chandivali side.', 'Kandivali, sure.'), [['sounds-like', 'summary', true]], 'the agent understood');
+  assert.deepEqual(decisions('Wants Wakad.', 'We have homes in Wakad, Aundh, Baner, Kothrud and Hadapsar. Which area?', 'जी मैडम, ठीक है, बोलिए।', 'Okay.'), [['agent-only', 'unsure', false]], 'a polite reply is not a lost answer, and a list is not an offer');
+  assert.deepEqual(decisions('Wants Wakad.', 'Which area are you looking at?', 'Blue kettle near me.', 'Okay.'), [['missing', 'summary', false]], 'the answer it heard names no place');
 });
 
 test('names, numbers and emails do not get past the import', () => {

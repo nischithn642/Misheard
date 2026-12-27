@@ -1,5 +1,6 @@
 import type { Call, Fact, Flag, FlagType, Result, Turn } from './types.ts';
 import { bareNumbers, facts, heardAs, overlap, spoken } from './facts.ts';
+import { agreed, BUDGET, decide, EMPTY } from './decide.ts';
 import { alike, plain, whole, words } from './text.ts';
 
 /** Below this, two phrases do not sound alike enough to show side by side. */
@@ -7,11 +8,8 @@ const ALIKE = 0.6;
 /** Very fast talking. Normal talk is nearer 2.5 words a second, so this only catches the impossible. */
 const FASTEST = 4;
 
-const EMPTY = new Set(('hello hallo hi yes no ok okay haan han ji hmm uh um thank you thanks bye ' +
-  'हेलो हैलो हॅलो हां हाँ जी नहीं ओके अच्छा हम्म').split(' ').map(plain));
 const SAY_AGAIN = /didn.?t (quite )?(catch|get|hear)|say that again|repeat that|फिर से (बोल|बता|कह)|दोबारा (बोल|बता|कह)|सुनाई नहीं|समझ नहीं (पाई|पाया|आया)/iu;
 const STILL_THERE = /still there/i;
-const BUDGET = /budget|figure|बजट|बजेट|कितने का/iu;
 /** Everyday words that no place name contains. Without this, ordinary English can sound like a place. */
 const COMMON = new Set(('i ll m s you know the a an we will would let is it its in on at for of and or but not can have has your my me so what ' +
   'where when which just call that this there yes no okay में के की का है हैं पास तो और या को से मैं ये वो हाँ जी नहीं ' +
@@ -104,16 +102,24 @@ export function checkCall(call: Call): Result {
   const real = turns.filter(t => t.who === 'caller').flatMap(t => words(plain(t.text))).filter(w => !EMPTY.has(w));
 
   const flags: Flag[] = [];
-  const flag = (type: FlagType, fact: Fact, afterLabel: string | null, heard: Heard | null) =>
-    flags.push({ id: `${call.id}/${type}/${fact.key}`, type, kind: fact.kind, after: afterLabel, heard: heard?.text ?? null, line: heard?.line ?? null });
+  const flag = (type: FlagType, fact: Fact, afterLabel: string | null, heard: Heard | null) => {
+    const found = { id: `${call.id}/${type}/${fact.key}`, type, kind: fact.kind, after: afterLabel, heard: heard?.text ?? null, line: heard?.line ?? null };
+    flags.push({ ...found, decision: decide(found, turns, { tooShort }) });
+  };
 
   const used = new Set<string>();
   for (const fact of written.values()) {
     if (said.has(fact.key) || amounts.some(a => matches(a.value, fact))) continue;
-    if (real.length <= 2) { flag('silent', fact, fact.label, null); continue; }
     // For a place, something that sounds close explains more than another place on the same call.
     const place = fact.kind === 'place' ? closest(fact, turns) : null;
-    if (place) { flag('sounds-like', fact, fact.label, place); continue; }
+    if (place) {
+      // "Chandivali" sounds like Kandivali and is a real place too. One question is enough for both.
+      for (const f of facts(place.text)) used.add(f.key);
+      flag('sounds-like', fact, fact.label, place);
+      continue;
+    }
+    // Two words can still be a full answer, like "two crore".
+    if (real.length <= 2 && !said.size && !amounts.length) { flag('silent', fact, fact.label, null); continue; }
     const other = [...said.values()].find(s => s.fact.kind === fact.kind && !written.has(s.fact.key) && !overlap(s.fact, fact));
     if (other) {
       used.add(other.fact.key);
@@ -124,6 +130,7 @@ export function checkCall(call: Call): Result {
     if (number) { flag('different', fact, fact.label, { text: String(number.value), line: number.line }); continue; }
     const near = closest(fact, turns);
     if (near) flag('sounds-like', fact, fact.label, near);
+    else if (byAgent.has(fact.key) && agreed(fact.label, fact.kind, turns)) continue;
     else flag(byAgent.has(fact.key) ? 'agent-only' : 'missing', fact, fact.label, null);
   }
   if (after) {

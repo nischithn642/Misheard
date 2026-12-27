@@ -5,7 +5,7 @@ import { DOCS, publicFiles } from './build.ts';
 
 /** Shows the public page on this computer, the way GitHub Pages would serve it. */
 const PORT = Number(process.env.PORT ?? 5202);
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.woff2': 'font/woff2' };
 const NAMES = new Set([...Object.keys(publicFiles()), 'results.json']);
 
 createServer((req, res) => {

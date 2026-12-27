@@ -4,15 +4,17 @@ import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 export const DOCS = join(ROOT, 'docs');
+/** The font the page uses. Its licence has to travel with it. */
+export const FONTS = ['anek.woff2', 'anek-rupee.woff2', 'OFL.txt'];
 const read = (...path: string[]) => readFileSync(join(ROOT, ...path), 'utf8').replace(/\r\n/g, '\n');
 
 /** The checks as plain JavaScript, so the page runs exactly the same ones as this program. */
-export const SHARED = ['bring', 'check', 'clean', 'facts', 'tally', 'text'];
+export const SHARED = ['bring', 'check', 'clean', 'decide', 'facts', 'tally', 'text'];
 export const asJs = (name: string) =>
   stripTypeScriptTypes(read('src', `${name}.ts`)).replace(/from '\.\/(\w+)\.ts'/g, "from './$1.js'").replace(/[ \t]+$/gm, '');
 
 /** Every file of the public page. It is built from this list, so nothing else can end up in it. */
-export function publicFiles(): Record<string, string> {
+export function publicFiles(): Record<string, string | Buffer> {
   return {
     '.nojekyll': '',
     'index.html': read('web', 'index.html'),
@@ -21,6 +23,7 @@ export function publicFiles(): Record<string, string> {
     'store.js': read('web', 'store-browser.js'),
     'samples.json': read('samples', 'calls.json'),
     'example.csv': read('samples', 'example.csv'),
+    ...Object.fromEntries(FONTS.map(name => [`fonts/${name}`, readFileSync(join(ROOT, 'web', 'fonts', name))])),
     ...Object.fromEntries(SHARED.map(name => [`check/${name}.js`, asJs(name)])),
   };
 }

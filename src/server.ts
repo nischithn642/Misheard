@@ -1,20 +1,22 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadCalls, loadReviews, saveReview, VERDICTS, type Verdict } from './store.ts';
+import { loadCalls, loadReviews, saveReview, VERDICTS } from './store.ts';
+import type { Verdict } from './types.ts';
 import { withResults } from './clean.ts';
-import { asJs, SHARED } from './build.ts';
+import { asJs, FONTS, SHARED } from './build.ts';
 
 const PORT = Number(process.env.PORT ?? 5201);
 const WEB = join(import.meta.dirname, '..', 'web');
 const FILES: Record<string, [file: string, type: string]> = {
   '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'],
   '/store.js': ['store-server.js', 'text/javascript'],
+  ...Object.fromEntries(FONTS.map(name => [`/fonts/${name}`, [`fonts/${name}`, name.endsWith('.txt') ? 'text/plain' : 'font/woff2']])),
 };
 
 const HEADERS = {
   // The page may only talk to this program, so call text cannot be sent anywhere else.
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
 };
 

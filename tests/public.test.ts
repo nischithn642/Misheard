@@ -5,11 +5,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Call } from '../src/types.ts';
 import { callsIn } from '../src/bring.ts';
-import { withResults } from '../src/clean.ts';
+import { callsFrom, withResults } from '../src/clean.ts';
 import { DOCS, publicFiles } from '../src/build.ts';
 import { publicResults } from '../src/results.ts';
 import { madeUpCalls } from '../src/store.ts';
-import { tally } from '../src/tally.ts';
+import { STATUSES, tally } from '../src/tally.ts';
 
 const root = join(import.meta.dirname, '..');
 const same = (text: string) => text.replace(/\r\n/g, '\n');
@@ -47,7 +47,7 @@ test('hides a name in every call with the same customer', () => {
 });
 
 test('the example file works', () => {
-  const { calls, skipped } = callsIn(publicFiles()['example.csv']!);
+  const { calls, skipped } = callsIn(String(publicFiles()['example.csv']));
   assert.equal(skipped, 0);
   assert.deepEqual(withResults(calls).map(c => c.result.flags.map(f => f.type)), [['sounds-like'], ['different']]);
 });
@@ -55,20 +55,34 @@ test('the example file works', () => {
 test('counts each campaign on its own', () => {
   const calls = withResults(madeUpCalls());
   const flags = calls.flatMap(c => c.result.flags);
-  const pick = (type: string) => flags.find(f => f.type === type)!.id;
-  const rows = tally(calls, { [pick('sounds-like')]: 'summary', [pick('different')]: 'neither', [pick('agent-only')]: 'unsure', gone: 'live' });
-  assert.equal(rows.length, 2);
+  const rows = tally(calls, {});
   assert.deepEqual(rows.map(r => r.calls), [5, 5]);
-  const sum = (key: 'questions' | 'answered' | 'agentWrong' | 'notesWrong' | 'cantTell') => rows.reduce((n, r) => n + r[key], 0);
-  assert.equal(sum('questions'), flags.length);
-  assert.deepEqual([sum('answered'), sum('agentWrong'), sum('notesWrong'), sum('cantTell')], [3, 2, 1, 1]);
+  const sum = (key: Exclude<keyof (typeof rows)[number], 'campaign'>, from = rows) => from.reduce((n, r) => n + r[key], 0);
+  assert.deepEqual(STATUSES.map(s => [s, sum(s)]), [['unsure', 1], ['missed', 2], ['notes', 3], ['understood', 1], ['match', 3]]);
+  assert.deepEqual([sum('mistakes'), sum('places'), sum('checked')], [3, 2, 0]);
+  // A person's answer replaces the decision, and shows how often the tool was right.
+  const pick = (type: string) => flags.find(f => f.type === type)!.id;
+  const after = tally(calls, { [pick('sounds-like')]: 'summary', [pick('different')]: 'summary', [pick('missing')]: 'unsure', gone: 'live' });
+  assert.deepEqual([sum('checked', after), sum('agreed', after), sum('missed', after), sum('notes', after)], [2, 1, 3, 2]);
+});
+
+test('the examples written on the page are what the checks really say', () => {
+  const page = String(publicFiles()['index.html']);
+  const text = page.replace(/<[^>]+>/g, '');
+  const [candy] = withResults(madeUpCalls()).find(c => c.id === 'demo-02')!.result.flags;
+  assert.ok(page.includes(`<del>${candy!.heard}</del> <ins>${candy!.after}</ins>`));
+  assert.equal(candy!.decision.verdict, 'summary');
+  const box = (id: string) => new RegExp(`id="${id}"[^>]*>([^<]*)<`).exec(page)![1]!;
+  const [tried] = withResults(callsFrom([{ transcript: box('transcript'), notes: box('notes') }]));
+  assert.deepEqual(tried!.result.flags.map(f => [f.heard, f.after, f.decision.verdict]), [['Power', 'Powai', 'summary']]);
+  assert.ok(!/[\u2013\u2014]/.test(text));
 });
 
 /** Results may hold counts, one date, and "Campaign 1", "Campaign 2" and so on. */
 function onlyCounts(results: object) {
   const { updated, campaigns, ...rest } = results as { updated?: string; campaigns: Record<string, unknown>[] };
   if (updated !== undefined) assert.match(updated, /^\d{4}-\d\d-\d\d$/);
-  for (const [key, value] of Object.entries(rest)) assert.ok(['someHindi', 'mostlyHindi'].includes(key) && Number.isInteger(value), key);
+  for (const [key, value] of Object.entries(rest)) assert.ok(['ms', 'someHindi', 'mostlyHindi'].includes(key) && Number.isInteger(value), key);
   campaigns.forEach(({ campaign, ...counts }, i) => {
     assert.equal(campaign, `Campaign ${i + 1}`);
     for (const [key, value] of Object.entries(counts)) assert.ok(Number.isInteger(value), key);
@@ -84,7 +98,11 @@ test('the public page is up to date, and holds nothing else', () => {
   const files = publicFiles();
   const found = readdirSync(DOCS, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(DOCS.length + 1).replaceAll('\\', '/'));
   assert.deepEqual(found.sort(), [...Object.keys(files), 'results.json'].sort());
-  for (const [name, text] of Object.entries(files)) assert.equal(same(readFileSync(join(DOCS, name), 'utf8')), text, `${name}: run "npm run build"`);
+  for (const [name, content] of Object.entries(files)) {
+    const built = readFileSync(join(DOCS, name));
+    if (typeof content === 'string') assert.equal(same(built.toString()), content, `${name}: run "npm run build"`);
+    else assert.ok(built.equals(content), `${name}: run "npm run build"`);
+  }
 });
 
 const real = join(root, 'data', 'calls.json');

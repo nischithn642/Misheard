@@ -1,10 +1,8 @@
 /** Used by the public page. There is no server: calls and answers are kept in this browser only. */
 import { callsIn } from './check/bring.js';
-import { callsFrom, withResults } from './check/clean.js';
-import { PLACE_COUNT } from './check/facts.js';
+import { withResults } from './check/clean.js';
 
 export const inBrowser = true;
-export const places = PLACE_COUNT;
 export const trouble = 'This browser may be blocking storage for this page.';
 
 const CALLS = 'call-check-calls';
@@ -38,7 +36,6 @@ function add(calls, skipped) {
 }
 
 export const addFile = text => { const { calls, skipped } = callsIn(text); return add(calls, skipped); };
-export const addOne = row => add(callsFrom([row]), 0);
 
 export function clear() {
   localStorage.removeItem(CALLS);

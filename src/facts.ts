@@ -9,6 +9,7 @@ const PLACES: [name: string, spellings: string][] = [
   ['Bhandup', 'bhandup|भांडुप|भान्डुप'],
   ['Bhiwandi', 'bhiwandi|bhivandi|भिवंडी'],
   ['Borivali', 'borivali|borivli|बोरीवली|बोरिवली|बोरीवाली'],
+  ['Chandivali', 'chandiv[ae]li|चांदिवली|चांदीवली|चंदिवली'],
   ['Chembur', 'chembur|चेंबूर|चेम्बूर|चेंबुर'],
   ['Dadar', 'dadar|दादर'],
   ['Dahisar', 'dahisar|दहिसर'],

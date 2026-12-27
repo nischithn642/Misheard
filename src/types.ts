@@ -21,6 +21,16 @@ export type Fact = { kind: Kind; key: string; label: string };
 /** Ordered by how much it matters. */
 export type FlagType = 'silent' | 'different' | 'sounds-like' | 'missing' | 'agent-only' | 'left-out';
 
+/** Who was right: "live" is what the agent heard, "summary" is the notes, "neither" is something else. */
+export type Verdict = 'live' | 'summary' | 'neither' | 'unsure';
+
+export type Decision = {
+  verdict: Verdict;
+  /** The agent carried on with the right thing, whatever was written down. */
+  understood: boolean;
+  why: string;
+};
+
 export type Flag = {
   id: string;
   type: FlagType;
@@ -31,6 +41,8 @@ export type Flag = {
   heard: string | null;
   /** Which line of the transcript that came from. */
   line: number | null;
+  /** What this tool decided on its own. A person's answer replaces it. */
+  decision: Decision;
 };
 
 export type Result = {
